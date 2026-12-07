@@ -1,0 +1,381 @@
+// Proceso principal de Nexu Dock: ventana flotante, IPC, atajos y barra de Windows.
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, screen, shell } from 'electron'
+import { basename, extname, join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { listApps, iconFor } from './apps'
+import { loadStore, saveStore, store } from './store'
+import { runPs } from './ps'
+import { abortChat, resetChat, streamChat } from './chat'
+import { setWindowsTaskbarVisible } from './taskbar'
+import { BAR_WIDTH_MIN, autoBarWidth } from '../shared/types'
+import type { AudioState, DisplayInfo, BluetoothDevice, DockSettings, DockState, NetworkState, OpenWindowEntry, PinnedApp, TrayAppEntry } from '../shared/types'
+
+const HEADROOM = 12            // espacio sobre la barra para el efecto de crecer
+const PANEL_AREA = 440         // panel 430 + separación
+const EDIT_AREA = 370          // barra de herramientas del modo edición + separación
+const PANEL_WIDTH = 780
+const EDIT_WIDTH = 600
+const BOTTOM_MARGIN = 12
+
+let win: BrowserWindow | null = null
+let panelOpen = false
+let editing = false
+
+const HUB_C = 36               // centro del botón de la rueda respecto al borde de pantalla
+const HUB_BOX = 72
+const LABEL_W = 170            // espacio a un lado de la rueda para el nombre de la app bajo el mouse
+const SIDE_PANEL_H = 440
+
+// ---------- Ventana ----------
+
+/** Rectángulo utilizable: el área de trabajo, o la pantalla completa si la barra de Windows está oculta. */
+function areaOf(s: DockSettings): Electron.Rectangle {
+  const d = targetDisplay(s)
+  return store().taskbarHidden ? d.bounds : d.workArea
+}
+
+/** Pantalla elegida por el usuario; si ya no existe (monitor desconectado) se usa la principal. */
+function targetDisplay(s: DockSettings): Electron.Display {
+  return screen.getAllDisplays().find((d) => d.id === s.displayId) ?? screen.getPrimaryDisplay()
+}
+
+export function barHeight(s: DockSettings): number {
+  return s.iconSize + (s.style === 'barra' ? 18 : 26)
+}
+
+export function wheelRadius(iconSize: number, workHeight: number): number {
+  return Math.min(140 + iconSize, Math.floor((workHeight - iconSize - 24) / 2))
+}
+
+/**
+ * Rueda anclada al borde: botón central, abanico de iconos o panel lateral.
+ * La ventana tiene SIEMPRE el mismo tamaño (el del mayor contenido posible) y el renderer la hace «transparente al clic»
+ * fuera de lo interactivo. Redimensionarla al abrir hacía que el botón saltara de sitio durante unos fotogramas.
+ */
+function wheelLayout(s: DockSettings): Electron.Rectangle {
+  const wa = areaOf(s)
+  const R = wheelRadius(s.iconSize, wa.height)
+  const wheelW = HUB_C + R + Math.ceil(s.iconSize / 2) + 16 + LABEL_W
+  const wheelH = 2 * R + s.iconSize + 24
+  const sideH = Math.min(wa.height, SIDE_PANEL_H)
+  const maxH = Math.max(wheelH, sideH)
+  const cy = Math.min(wa.y + wa.height - maxH / 2, Math.max(wa.y + maxH / 2, wa.y + (wa.height * s.wheelY) / 100))
+  const width = Math.min(wa.width, Math.max(wheelW, HUB_BOX + 10 + Math.max(EDIT_WIDTH, PANEL_WIDTH)))
+  const height = maxH
+  const x = s.side === 'left' ? wa.x : wa.x + wa.width - width
+  return { x, y: Math.round(cy - height / 2), width, height }
+}
+
+function layoutFor(s: DockSettings, open: boolean, edit: boolean): Electron.Rectangle {
+  if (s.style === 'rueda') return wheelLayout(s)
+  const wa = areaOf(s)
+  const flush = s.style === 'barra'
+  const barW = flush ? wa.width : Math.min(wa.width, Math.max(BAR_WIDTH_MIN, s.barWidth || autoBarWidth(wa.width)))
+  const width = Math.min(wa.width, Math.max(barW, edit ? EDIT_WIDTH : open ? PANEL_WIDTH : 0))
+  const height = Math.min(wa.height, barHeight(s) + HEADROOM + (edit ? EDIT_AREA : open ? PANEL_AREA : 0))
+
+  const cx = flush || !s.pos ? wa.x + wa.width / 2 : s.pos.cx
+  const x = Math.min(wa.x + wa.width - width, Math.max(wa.x, Math.round(cx - width / 2)))
+  if (s.edge === 'top') {
+    // Anclada arriba: la ventana crece hacia abajo. pos.bottom guarda aquí el borde superior de la barra.
+    const topWanted = flush ? wa.y : s.pos ? s.pos.bottom : wa.y + BOTTOM_MARGIN
+    const y = Math.min(wa.y + wa.height - height, Math.max(wa.y, topWanted))
+    return { x, y, width, height }
+  }
+  const bottomWanted = flush ? wa.y + wa.height : s.pos ? s.pos.bottom : wa.y + wa.height - BOTTOM_MARGIN
+  const bottom = Math.min(wa.y + wa.height, Math.max(wa.y + height, bottomWanted))
+  return { x, y: bottom - height, width, height }
+}
+
+function applyLayout(): void {
+  if (!win) return
+  const s = store().settings
+  win.setMovable(editing && s.style === 'flotante')
+  if (s.style !== 'rueda') win.setIgnoreMouseEvents(false)
+  win.setBounds(layoutFor(s, panelOpen, editing))
+}
+
+function createWindow(): void {
+  win = new BrowserWindow({
+    ...layoutFor(store().settings, false, false),
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: false,
+    resizable: false,
+    movable: false, // solo se activa en modo edición
+    minimizable: false,
+    maximizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    show: false,
+    title: 'Nexu Dock',
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      sandbox: false
+    }
+  })
+  win.setAlwaysOnTop(true, 'floating')
+
+  if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL)
+  else void win.loadFile(join(__dirname, '../renderer/index.html'))
+
+  win.once('ready-to-show', () => win?.showInactive())
+  win.on('closed', () => { win = null })
+
+  // Al terminar de arrastrar en modo edición se guarda la posición.
+  win.on('moved', () => {
+    if (!win || !editing || store().settings.style !== 'flotante') return
+    // Se detecta dónde quedó la barra: en qué pantalla y en qué mitad (arriba/abajo), y los paneles se orientan en consecuencia.
+    const b = win.getBounds()
+    const cur = store().settings
+    const d = screen.getDisplayMatching(b)
+    const barH = barHeight(cur)
+    const barTop = cur.edge === 'top' ? b.y : b.y + b.height - barH
+    const edge = barTop + barH / 2 < (store().taskbarHidden ? d.bounds : d.workArea).y + (store().taskbarHidden ? d.bounds : d.workArea).height / 2 ? 'top' : 'bottom'
+    store().settings = {
+      ...cur,
+      displayId: d.id,
+      edge,
+      pos: { cx: Math.round(b.x + b.width / 2), bottom: edge === 'top' ? barTop : barTop + barH }
+    }
+    saveStore()
+    applyLayout()
+    win.webContents.send('dock:settings-changed')
+  })
+}
+
+// ---------- Barra de Windows ----------
+
+function setTaskbar(hidden: boolean): void {
+  setWindowsTaskbarVisible(!hidden)
+  store().taskbarHidden = hidden
+  saveStore()
+  applyLayout() // el espacio de la barra de Windows pasa a ser utilizable (o deja de serlo)
+}
+
+function restoreTaskbarOnExit(): void {
+  // Se ejecuta siempre al cerrar Nexu Dock: la barra de Windows vuelve a aparecer.
+  if (store().taskbarHidden) {
+    try { setWindowsTaskbarVisible(true) } catch { /* ya no se puede hacer nada más */ }
+    store().taskbarHidden = false
+    try { saveStore() } catch { /* ignorar */ }
+  }
+}
+
+// ---------- Estado y acciones ----------
+
+async function fullState(): Promise<DockState> {
+  return {
+    pinned: store().pinned,
+    settings: store().settings,
+    taskbarHidden: store().taskbarHidden,
+    area: (() => { const a = areaOf(store().settings); return { width: a.width, height: a.height } })(),
+    now: Date.now()
+  }
+}
+
+async function pinFromPath(path: string, name?: string): Promise<PinnedApp> {
+  const existing = store().pinned.find((p) => p.path.toLowerCase() === path.toLowerCase())
+  if (existing) return existing
+  const entry: PinnedApp = {
+    id: randomUUID(),
+    name: name ?? basename(path, extname(path)),
+    path
+  }
+  store().pinned.push(entry)
+  saveStore()
+  return entry
+}
+
+function registerIpc(): void {
+  ipcMain.handle('dock:state', () => fullState())
+
+  ipcMain.handle('dock:displays', (): DisplayInfo[] =>
+    screen.getAllDisplays().map((d, i) => ({
+      id: d.id,
+      label: `Pantalla ${i + 1}`,
+      primary: d.id === screen.getPrimaryDisplay().id,
+      width: d.size.width,
+      height: d.size.height
+    }))
+  )
+
+  ipcMain.handle('dock:settings-set', (_e, partial: Partial<DockSettings>) => {
+    const cur = store().settings
+    // Cambiar de pantalla o de borde invalida la posición manual guardada.
+    const moved = ('displayId' in partial && partial.displayId !== cur.displayId) || ('edge' in partial && partial.edge !== cur.edge)
+    store().settings = { ...cur, ...partial, ...(moved && !('pos' in partial) ? { pos: null } : {}) }
+    saveStore()
+    applyLayout()
+    return store().settings
+  })
+
+  ipcMain.handle('dock:pin-add', async (_e, path?: string) => {
+    if (path) return pinFromPath(path)
+    const options: Electron.OpenDialogOptions = {
+      title: 'Anclar aplicación',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Aplicaciones y accesos', extensions: ['exe', 'lnk', 'url', 'bat', 'cmd'] },
+        { name: 'Todos los archivos', extensions: ['*'] }
+      ]
+    }
+    // La barra es "siempre encima": se baja de nivel para que el diálogo no quede oculto detrás,
+    // y se abre sin ventana padre (con padre transparente puede bloquearse).
+    win?.setAlwaysOnTop(false)
+    try {
+      const res = await dialog.showOpenDialog(options)
+      if (res.canceled || res.filePaths.length === 0) return null
+      return await pinFromPath(res.filePaths[0])
+    } catch (err) {
+      console.error('pin-add falló:', err)
+      return null
+    } finally {
+      win?.setAlwaysOnTop(true, 'floating')
+    }
+  })
+
+  ipcMain.handle('dock:pin-remove', (_e, id: string) => {
+    store().pinned = store().pinned.filter((p) => p.id !== id)
+    saveStore()
+    return true
+  })
+
+  ipcMain.handle('dock:pin-order', (_e, ids: string[]) => {
+    const byId = new Map(store().pinned.map((p) => [p.id, p]))
+    store().pinned = ids.map((id) => byId.get(id)).filter((p): p is PinnedApp => !!p)
+    saveStore()
+    return true
+  })
+
+  ipcMain.handle('dock:launch', async (_e, path: string) => {
+    const err = await shell.openPath(path)
+    return err === '' ? true : err
+  })
+
+  ipcMain.handle('dock:apps', () => listApps())
+  ipcMain.handle('dock:icon', (_e, path: string) => iconFor(path))
+
+  ipcMain.handle('dock:windows', async (): Promise<OpenWindowEntry[]> => {
+    try { return await runPs<OpenWindowEntry[]>('system.ps1', ['-Action', 'windows']) } catch { return [] }
+  })
+
+  ipcMain.handle('dock:focus', (_e, pid: number) =>
+    runPs<{ ok: boolean }>('system.ps1', ['-Action', 'focus', '-Value', String(pid)]).then((r) => r.ok)
+  )
+
+  ipcMain.handle('dock:audio-get', () => runPs<AudioState>('audio.ps1', ['-Action', 'get']))
+  ipcMain.handle('dock:audio-set', (_e, v: number) =>
+    runPs<AudioState>('audio.ps1', ['-Action', 'set', '-Value', String(Math.round(v))])
+  )
+  ipcMain.handle('dock:audio-mute', (_e, m: boolean) =>
+    runPs<AudioState>('audio.ps1', ['-Action', 'mute', '-Value', m ? '1' : '0'])
+  )
+
+  ipcMain.handle('dock:network', () => runPs<NetworkState>('system.ps1', ['-Action', 'network']))
+  ipcMain.handle('dock:bluetooth', () => runPs<BluetoothDevice[]>('system.ps1', ['-Action', 'bluetooth']))
+  ipcMain.handle('dock:tray', () => runPs<TrayAppEntry[]>('system.ps1', ['-Action', 'tray']))
+
+  ipcMain.handle('dock:taskbar-toggle', () => {
+    const hide = !store().taskbarHidden
+    store().keepTaskbarHidden = hide
+    setTaskbar(hide)
+    return hide
+  })
+
+  ipcMain.handle('dock:panel', (_e, open: boolean) => {
+    panelOpen = open && !editing
+    applyLayout()
+    return true
+  })
+
+  ipcMain.handle('dock:edit', (_e, on: boolean) => {
+    editing = on
+    if (on) panelOpen = false
+    // applyLayout habilita el arrastre solo durante el modo edición (estilo flotante).
+    applyLayout()
+    return true
+  })
+
+  // Rueda: la ventana es grande y transparente; fuera de los elementos interactivos los clics pasan a lo que hay detrás.
+  ipcMain.handle('dock:ignore', (_e, ignore: boolean) => {
+    if (ignore) win?.setIgnoreMouseEvents(true, { forward: true })
+    else win?.setIgnoreMouseEvents(false)
+    return true
+  })
+
+  ipcMain.handle('dock:reset-pos', () => {
+    store().settings = { ...store().settings, pos: null }
+    saveStore()
+    applyLayout()
+    return true
+  })
+
+  ipcMain.handle('chat:reset', () => { resetChat(); return true })
+  ipcMain.handle('chat:abort', (_e, id: string) => { abortChat(id); return true })
+  ipcMain.handle('chat:send', async (e, id: string, text: string) => {
+    try {
+      await streamChat(id, String(text).slice(0, 8000), (t) => e.sender.send('chat:delta', id, t))
+      return null
+    } catch (err) {
+      return (err as Error).message
+    }
+  })
+  ipcMain.handle('dock:quit', () => { app.quit(); return true })
+}
+
+// ---------- Ciclo de vida ----------
+
+// Menos memoria: límite de heap de V8 y sin funciones de Chromium que la barra no usa.
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=96')
+app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess,CalculateNativeWinOcclusion')
+
+// Un error inesperado no debe tumbar la barra.
+process.on('uncaughtException', (err) => console.error('uncaughtException:', err))
+process.on('unhandledRejection', (err) => console.error('unhandledRejection:', err))
+
+const gotLock =app.requestSingleInstanceLock()
+if (!gotLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (win) { win.show(); win.focus() }
+  })
+
+  app.whenReady().then(async () => {
+    loadStore()
+    // Si la sesión anterior terminó sin restaurar la barra, se restaura ahora.
+    if (store().taskbarHidden) setTaskbar(false)
+
+    registerIpc()
+    createWindow()
+    // Recuerda la preferencia: si la barra de Windows estaba oculta al cerrar, se vuelve a ocultar al abrir.
+    if (store().keepTaskbarHidden) setTaskbar(true)
+
+    globalShortcut.register('Control+Alt+Space', () => {
+      if (!win) return
+      if (win.isVisible()) win.hide()
+      else { win.show(); win.webContents.send('dock:focus-search') }
+    })
+
+    screen.on('display-metrics-changed', applyLayout)
+    screen.on('display-added', applyLayout)
+    screen.on('display-removed', applyLayout)
+  })
+
+  app.on('window-all-closed', () => app.quit())
+
+  app.on('before-quit', () => {
+    restoreTaskbarOnExit()
+  })
+
+  app.on('will-quit', () => globalShortcut.unregisterAll())
+
+  process.on('exit', () => { if (store().taskbarHidden) restoreTaskbarOnExit() })
+  for (const sig of ['SIGINT', 'SIGTERM'] as const) {
+    process.on(sig, () => { restoreTaskbarOnExit(); app.quit() })
+  }
+}
+

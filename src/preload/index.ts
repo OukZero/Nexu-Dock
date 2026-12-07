@@ -1,0 +1,51 @@
+// Puente seguro entre el renderer y el proceso principal: window.dock
+import { contextBridge, ipcRenderer } from 'electron'
+import type { AppEntry, AudioState, BluetoothDevice, DisplayInfo, DockSettings, DockState, NetworkState, OpenWindowEntry, PinnedApp, TrayAppEntry } from '../shared/types'
+
+const dock = {
+  state: (): Promise<DockState> => ipcRenderer.invoke('dock:state'),
+  setSettings: (partial: Partial<DockSettings>): Promise<DockSettings> => ipcRenderer.invoke('dock:settings-set', partial),
+  pinAdd: (path?: string): Promise<PinnedApp | null> => ipcRenderer.invoke('dock:pin-add', path),
+  pinRemove: (id: string): Promise<boolean> => ipcRenderer.invoke('dock:pin-remove', id),
+  pinOrder: (ids: string[]): Promise<boolean> => ipcRenderer.invoke('dock:pin-order', ids),
+  launch: (path: string): Promise<true | string> => ipcRenderer.invoke('dock:launch', path),
+  apps: (): Promise<AppEntry[]> => ipcRenderer.invoke('dock:apps'),
+  icon: (path: string): Promise<string | null> => ipcRenderer.invoke('dock:icon', path),
+  windows: (): Promise<OpenWindowEntry[]> => ipcRenderer.invoke('dock:windows'),
+  focus: (pid: number): Promise<boolean> => ipcRenderer.invoke('dock:focus', pid),
+  audioGet: (): Promise<AudioState> => ipcRenderer.invoke('dock:audio-get'),
+  audioSet: (volume: number): Promise<AudioState> => ipcRenderer.invoke('dock:audio-set', volume),
+  audioMute: (muted: boolean): Promise<AudioState> => ipcRenderer.invoke('dock:audio-mute', muted),
+  network: (): Promise<NetworkState> => ipcRenderer.invoke('dock:network'),
+  bluetooth: (): Promise<BluetoothDevice[]> => ipcRenderer.invoke('dock:bluetooth'),
+  tray: (): Promise<TrayAppEntry[]> => ipcRenderer.invoke('dock:tray'),
+  taskbarToggle: (): Promise<boolean> => ipcRenderer.invoke('dock:taskbar-toggle'),
+  setPanelOpen: (open: boolean): Promise<boolean> => ipcRenderer.invoke('dock:panel', open),
+  setIgnoreMouse: (ignore: boolean): Promise<boolean> => ipcRenderer.invoke('dock:ignore', ignore),
+  setEditing: (editing: boolean): Promise<boolean> => ipcRenderer.invoke('dock:edit', editing),
+  displays: (): Promise<DisplayInfo[]> => ipcRenderer.invoke('dock:displays'),
+  onSettingsChanged: (cb: () => void): (() => void) => {
+    const h = (): void => cb()
+    ipcRenderer.on('dock:settings-changed', h)
+    return () => ipcRenderer.removeListener('dock:settings-changed', h)
+  },
+  resetPosition: (): Promise<boolean> => ipcRenderer.invoke('dock:reset-pos'),
+  chatReset: (): Promise<boolean> => ipcRenderer.invoke('chat:reset'),
+  chatAbort: (id: string): Promise<boolean> => ipcRenderer.invoke('chat:abort', id),
+  chatSend: (id: string, text: string): Promise<string | null> => ipcRenderer.invoke('chat:send', id, text),
+  onChatDelta: (cb: (id: string, text: string) => void): (() => void) => {
+    const h = (_e: unknown, id: string, t: string): void => cb(id, t)
+    ipcRenderer.on('chat:delta', h)
+    return () => ipcRenderer.removeListener('chat:delta', h)
+  },
+  quit:(): Promise<boolean> => ipcRenderer.invoke('dock:quit'),
+  onFocusSearch: (cb: () => void): (() => void) => {
+    const listener = (): void => cb()
+    ipcRenderer.on('dock:focus-search', listener)
+    return () => ipcRenderer.removeListener('dock:focus-search', listener)
+  }
+}
+
+contextBridge.exposeInMainWorld('dock', dock)
+
+export type DockApi = typeof dock
