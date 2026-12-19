@@ -10,6 +10,7 @@ import { runPs } from './ps'
 import { abortChat, resetChat, streamChat } from './chat'
 import { setWindowsTaskbarVisible } from './taskbar'
 import { releaseAppBar, reservation, reserveAppBar } from './appbar'
+import { checkForUpdate, downloadUpdate, getUpdateState, initUpdater, installUpdate } from './updater'
 import { sendToBottom, bringToTop, foregroundWindow, hwndOf } from './zorder'
 import { BAR_WIDTH_MIN, autoBarWidth } from '../shared/types'
 import type { MediaState, AudioState, DisplayInfo, BluetoothDevice, DockSettings, DockState, NetworkState, OpenWindowEntry, PinnedApp, TrayAppEntry } from '../shared/types'
@@ -548,6 +549,10 @@ function registerIpc(): void {
     }
   })
   ipcMain.handle('dock:quit', () => { app.quit(); return true })
+  ipcMain.handle('dock:update-state', () => getUpdateState())
+  ipcMain.handle('dock:update-check', () => checkForUpdate())
+  ipcMain.handle('dock:update-download', () => downloadUpdate())
+  ipcMain.handle('dock:update-install', () => { installUpdate(); return true })
 }
 
 // ---------- Ciclo de vida ----------
@@ -576,6 +581,7 @@ if (!gotLock) {
     registerIpc()
     createWindow()
     syncWidgets()
+    initUpdater()
     // Recuerda la preferencia: si la barra de Windows estaba oculta al cerrar, se vuelve a ocultar al abrir.
     if (store().keepTaskbarHidden) setTaskbar(true)
 

@@ -1,0 +1,53 @@
+# Pull request: compila y revisa los tipos (no publica nada).
+# Push a main: compila el instalador y lo publica como Release de GitHub; la app instalada
+# (electron-updater) detecta la Release nueva y se actualiza sola.
+name: Release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Revisar tipos
+        run: npm run typecheck
+      # versión = la de package.json con el parche sustituido por el nº de ejecución (siempre creciente)
+      - name: Versión automática
+        shell: bash
+        run: |
+          base=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')")
+          npm version "$base.${{ github.run_number }}" --no-git-tag-version --allow-same-version
+      - name: Compilar
+        run: npx electron-vite build && npx electron-builder --win --publish never
+      - name: Crear tag
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version")
+          git tag "v$v"
+          git push origin "v$v"
+      # latest.yml es lo que lee electron-updater para saber si hay versión nueva.
+      - name: Publicar Release
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          ls release
+          gh release create "v$v" "release/Nexu-Dock-Setup-$v.exe" "release/Nexu-Dock-Setup-$v.exe.blockmap" "release/Nexu-Dock-Portable-$v.exe" release/latest.yml --title "v$v" --generate-notes --verify-tag
