@@ -7,6 +7,7 @@ import { loadStore, saveStore, store } from './store'
 import { runPs } from './ps'
 import { abortChat, resetChat, streamChat } from './chat'
 import { setWindowsTaskbarVisible } from './taskbar'
+import { releaseAppBar, reservation, reserveAppBar } from './appbar'
 import { BAR_WIDTH_MIN, autoBarWidth } from '../shared/types'
 import type { AudioState, DisplayInfo, BluetoothDevice, DockSettings, DockState, NetworkState, OpenWindowEntry, PinnedApp, TrayAppEntry } from '../shared/types'
 
@@ -31,7 +32,26 @@ const SIDE_PANEL_H = 440
 /** Rectángulo utilizable: el área de trabajo, o la pantalla completa si la barra de Windows está oculta. */
 function areaOf(s: DockSettings): Electron.Rectangle {
   const d = targetDisplay(s)
-  return store().taskbarHidden ? d.bounds : d.workArea
+  if (store().taskbarHidden) return d.bounds
+  const wa = d.workArea
+  // El espacio que reservamos nosotros como barra de aplicación no cuenta: la barra se coloca sobre él.
+  const r = reservation()
+  if (!r || r.displayId !== d.id) return wa
+  return r.edge === 'top'
+    ? { x: wa.x, y: wa.y - r.thickness, width: wa.width, height: wa.height + r.thickness }
+    : { ...wa, height: wa.height + r.thickness }
+}
+
+/** En estilo barra la ventana reserva su franja del borde (las ventanas maximizadas no la tapan); en los demás estilos no. */
+function syncAppBar(): void {
+  if (!win) return
+  const s = store().settings
+  if (s.style !== 'barra' || !win.isVisible()) { releaseAppBar(); return }
+  const d = targetDisplay(s)
+  const a = areaOf(s)
+  const h = barHeight(s)
+  const edge = s.edge === 'top' ? 'top' : 'bottom'
+  reserveAppBar(win, d.id, edge, { x: a.x, y: edge === 'top' ? a.y : a.y + a.height - h, width: a.width, height: h })
 }
 
 /** Pantalla elegida por el usuario; si ya no existe (monitor desconectado) se usa la principal. */
@@ -93,6 +113,7 @@ function applyLayout(): void {
   win.setMovable(editing && s.style === 'flotante')
   if (s.style !== 'rueda') win.setIgnoreMouseEvents(false)
   win.setBounds(layoutFor(s, panelOpen, editing))
+  syncAppBar()
 }
 
 function createWindow(): void {
@@ -356,8 +377,8 @@ if (!gotLock) {
 
     globalShortcut.register('Control+Alt+Space', () => {
       if (!win) return
-      if (win.isVisible()) win.hide()
-      else { win.show(); win.webContents.send('dock:focus-search') }
+      if (win.isVisible()) { win.hide(); releaseAppBar() }
+      else { win.show(); applyLayout(); win.webContents.send('dock:focus-search') }
     })
 
     screen.on('display-metrics-changed', applyLayout)
@@ -368,6 +389,7 @@ if (!gotLock) {
   app.on('window-all-closed', () => app.quit())
 
   app.on('before-quit', () => {
+    releaseAppBar()
     restoreTaskbarOnExit()
   })
 

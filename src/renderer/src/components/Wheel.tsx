@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import type { DockState, PinnedApp } from '../../../shared/types'
 import type { PanelId } from './Panels'
-import { AppIcon, IconBluetooth, IconClose, IconGear, IconPlus, IconSearch, IconSpark, IconVolume, IconWifi, IconChevronUp } from './Icons'
+import { AppIcon, IconBluetooth, IconClose, IconGear, IconNexu, IconSearch, IconSpark, IconVolume, IconWifi, IconChevronUp } from './Icons'
 
 interface Props {
   state: DockState
@@ -195,7 +195,7 @@ export function Wheel({ state, activePanel, editing, onPanel, onChanged, childre
         }}
         title={open || activePanel ? 'Cerrar' : 'Abrir la rueda'}
       >
-        {open || activePanel ? <IconClose /> : <IconPlus />}
+        {open || activePanel ? <IconClose /> : <IconNexu />}
       </button>
 
       {children && <div className="wheel-side">{children}</div>}

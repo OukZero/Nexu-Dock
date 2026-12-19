@@ -77,6 +77,13 @@ export const IconClose = (p: P) => (
   <Base {...p}><path d="m6 6 12 12M18 6 6 18" /></Base>
 )
 
+/** Inicial de Nexu: logotipo del botón central de la rueda. */
+export const IconNexu = (p: P) => (
+  <Base {...p}>
+    <path d="M6.5 19V5l11 14V5" />
+  </Base>
+)
+
 export const IconPlus = (p: P) => (
   <Base {...p}><path d="M12 5v14M5 12h14" /></Base>
 )
