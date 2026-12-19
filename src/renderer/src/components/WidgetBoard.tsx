@@ -257,38 +257,60 @@ export function WidgetBoard() {
 
 // ---------- Editor ----------
 
-function Row({ label, value, children }: { label: string; value?: string; children: ReactNode }) {
+type Tab = 'imagenes' | 'tablero' | 'widgets' | 'accesos'
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'imagenes', label: 'Imágenes' },
+  { id: 'tablero', label: 'Tablero' },
+  { id: 'widgets', label: 'Widgets' },
+  { id: 'accesos', label: 'Accesos' }
+]
+
+function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
-    <div className="edit-row">
-      <label>{label} {value !== undefined && <strong>{value}</strong>}</label>
+    <section className="ed-card">
+      <header><h4>{title}</h4>{hint && <small>{hint}</small>}</header>
       {children}
-    </div>
+    </section>
   )
 }
 
 function Range({ label, v, min, max, unit = '', onChange }: { label: string; v: number; min: number; max: number; unit?: string; onChange: (n: number) => void }) {
   return (
-    <Row label={label} value={`${v}${unit}`}>
+    <div className="ed-range">
+      <div><span>{label}</span><b>{v}{unit}</b></div>
       <input className="slider" type="range" min={min} max={max} step={1} value={v} style={{ ['--pct' as string]: pct(v, min, max) }} onChange={(e) => onChange(Number(e.target.value))} />
-    </Row>
+    </div>
   )
 }
 
-function ImagePick({ label, path, onSet }: { label: string; path: string | null; onSet: (p: string | null) => void }) {
-  const name = path ? path.split(/[\\/]/).pop() : 'Ninguna'
+function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return <div className="ed-toggle"><span>{label}</span><Switch checked={checked} onChange={onChange} /></div>
+}
+
+/** Selector de imagen con miniatura. */
+function ImagePick({ label, path, onSet, wide }: { label: string; path: string | null; onSet: (p: string | null) => void; wide?: boolean }) {
+  const url = useImage(path)
+  const name = path ? path.split(/[\\/]/).pop() : null
+  const choose = (): void => void window.dock.pick('image').then((p) => p && onSet(p))
   return (
-    <Row label={label} value={undefined}>
-      <div className="wall-row">
-        <button className="btn btn--wide" title={name ?? ''} onClick={() => void window.dock.pick('image').then((p) => p && onSet(p))}>
-          {path ? (name!.length > 22 ? name!.slice(0, 20) + '…' : name) : 'Elegir imagen…'}
-        </button>
-        {path && <button className="btn" onClick={() => onSet(null)}>Quitar</button>}
+    <div className={`ed-img ${wide ? 'is-wide' : ''}`}>
+      <button className="ed-thumb" onClick={choose} title={name ?? 'Elegir imagen'}>
+        {url ? <img src={url} alt="" draggable={false} /> : <span>+</span>}
+      </button>
+      <div className="ed-img-info">
+        <strong>{label}</strong>
+        <small title={name ?? ''}>{name ?? 'Sin imagen'}</small>
+        <div>
+          <button className="btn btn--tiny" onClick={choose}>{path ? 'Cambiar' : 'Elegir…'}</button>
+          {path && <button className="btn btn--tiny" onClick={() => onSet(null)}>Quitar</button>}
+        </div>
       </div>
-    </Row>
+    </div>
   )
 }
 
 function Editor({ w, set, onClose, onDisable }: { state: DockState; w: WidgetConfig; set: (p: Partial<WidgetConfig>) => void; onClose: () => void; onDisable: () => void }) {
+  const [tab, setTab] = useState<Tab>('imagenes')
   const [url, setUrl] = useState('')
   const addLink = (target: string, name: string): void => set({ links: [...w.links, { id: crypto.randomUUID(), name, target }] })
   const addUrl = (): void => {
@@ -297,9 +319,7 @@ function Editor({ w, set, onClose, onDisable }: { state: DockState; w: WidgetCon
     if (!/^https?:\/\//i.test(t)) t = 'https://' + t
     try { addLink(t, new URL(t).hostname.replace(/^www\./, '')); setUrl('') } catch { /* dirección inválida */ }
   }
-  const toggle = (k: keyof WidgetConfig, label: string) => (
-    <div className="line"><span>{label}</span><Switch checked={w[k] as boolean} onChange={(v) => set({ [k]: v } as Partial<WidgetConfig>)} /></div>
-  )
+  const label = (type: string): string => EXTRA_TYPES.find((e) => e.type === type)?.label ?? type
 
   return (
     <aside className="wb-editor">
@@ -307,63 +327,99 @@ function Editor({ w, set, onClose, onDisable }: { state: DockState; w: WidgetCon
         <h3>Personalizar widgets</h3>
         <button className="btn btn--primary" onClick={onClose}>Listo</button>
       </header>
-      <p className="muted wb-tip">Arrastra al personaje sobre el tablero para moverlo y usa la rueda del mouse sobre él para cambiar su tamaño. Clic en una foto vacía para elegirla.</p>
+      <nav className="ed-tabs">
+        {TABS.map((t) => <button key={t.id} className={tab === t.id ? 'is-on' : ''} onClick={() => setTab(t.id)}>{t.label}</button>)}
+      </nav>
 
-      <h4>Fondo</h4>
-      <ImagePick label="Imagen de fondo" path={w.bg} onSet={(p) => set({ bg: p })} />
-      <Range label="Oscurecer" v={w.bgDim} min={0} max={80} unit="%" onChange={(n) => set({ bgDim: n })} />
+      <div className="ed-body" key={tab}>
+        {tab === 'imagenes' && (
+          <>
+            <Section title="Fondo" hint="Ocupa toda la pantalla">
+              <ImagePick label="Imagen de fondo" path={w.bg} onSet={(p) => set({ bg: p })} wide />
+              <Range label="Oscurecer" v={w.bgDim} min={0} max={80} unit="%" onChange={(n) => set({ bgDim: n })} />
+            </Section>
+            <Section title="Personaje" hint="Arrástralo sobre el tablero · rueda = tamaño">
+              <ImagePick label="Imagen (PNG transparente)" path={w.char} onSet={(p) => set({ char: p })} />
+              <Range label="Tamaño" v={w.charScale} min={20} max={300} unit="%" onChange={(n) => set({ charScale: n })} />
+              <div className="ed-two">
+                <Range label="Horizontal" v={w.charX} min={-50} max={150} unit="%" onChange={(n) => set({ charX: n })} />
+                <Range label="Vertical" v={w.charY} min={-50} max={150} unit="%" onChange={(n) => set({ charY: n })} />
+              </div>
+              <Toggle label="Voltear" checked={w.charFlip} onChange={(v) => set({ charFlip: v })} />
+            </Section>
+            <Section title="Fotos" hint="Columna derecha">
+              {[0, 1, 2].map((i) => (
+                <ImagePick key={i} label={`Foto ${i + 1}`} path={w.photos[i]} onSet={(p) => set({ photos: w.photos.map((x, j) => (j === i ? p : x)) })} />
+              ))}
+            </Section>
+          </>
+        )}
 
-      <h4>Personaje</h4>
-      <ImagePick label="Imagen" path={w.char} onSet={(p) => set({ char: p })} />
-      <Range label="Tamaño" v={w.charScale} min={20} max={300} unit="%" onChange={(n) => set({ charScale: n })} />
-      <Range label="Posición horizontal" v={w.charX} min={-50} max={150} unit="%" onChange={(n) => set({ charX: n })} />
-      <Range label="Posición vertical" v={w.charY} min={-50} max={150} unit="%" onChange={(n) => set({ charY: n })} />
-      <div className="line"><span>Voltear</span><Switch checked={w.charFlip} onChange={(v) => set({ charFlip: v })} /></div>
+        {tab === 'tablero' && (
+          <>
+            <Section title="Textos">
+              <label className="ed-field"><span>Nombre</span><input className="wb-input" value={w.userName} maxLength={24} onChange={(e) => set({ userName: e.target.value })} /></label>
+              <label className="ed-field"><span>Texto vertical</span><input className="wb-input" value={w.tagline} maxLength={24} placeholder="(vacío = sin texto)" onChange={(e) => set({ tagline: e.target.value })} /></label>
+            </Section>
+            <Section title="Cristal">
+              <Range label="Desenfoque" v={w.blur} min={0} max={40} unit="px" onChange={(n) => set({ blur: n })} />
+              <Range label="Opacidad del tinte" v={w.tint} min={0} max={60} unit="%" onChange={(n) => set({ tint: n })} />
+            </Section>
+            <Section title="Tamaño del tablero">
+              <div className="ed-two">
+                <Range label="Ancho" v={w.boardW} min={40} max={100} unit="%" onChange={(n) => set({ boardW: n })} />
+                <Range label="Alto" v={w.boardH} min={40} max={100} unit="%" onChange={(n) => set({ boardH: n })} />
+              </div>
+            </Section>
+            <Section title="Qué mostrar">
+              <Toggle label="Reloj" checked={w.showClock} onChange={(v) => set({ showClock: v })} />
+              <Toggle label="Calendario" checked={w.showCalendar} onChange={(v) => set({ showCalendar: v })} />
+              <Toggle label="Saludo" checked={w.showGreeting} onChange={(v) => set({ showGreeting: v })} />
+              <Toggle label="Fotos" checked={w.showPhotos} onChange={(v) => set({ showPhotos: v })} />
+              <Toggle label="Música" checked={w.showMusic} onChange={(v) => set({ showMusic: v })} />
+              <Toggle label="Columna de accesos" checked={w.showLinks} onChange={(v) => set({ showLinks: v })} />
+            </Section>
+          </>
+        )}
 
-      <h4>Fotos</h4>
-      {[0, 1, 2].map((i) => (
-        <ImagePick key={i} label={`Foto ${i + 1}`} path={w.photos[i]} onSet={(p) => set({ photos: w.photos.map((x, j) => (j === i ? p : x)) })} />
-      ))}
+        {tab === 'widgets' && (
+          <>
+            <Section title="Añadir widget" hint="Se colocan sobre el tablero y se arrastran por su barra superior">
+              <div className="ed-chips">
+                {EXTRA_TYPES.map((e) => (
+                  <button key={e.type} className="btn" onClick={() => set({ extras: [...w.extras, { id: crypto.randomUUID(), type: e.type, x: 50, y: 50, ...(e.type === 'weather' ? { city: 'Madrid' } : {}) }] })}>+ {e.label}</button>
+                ))}
+              </div>
+            </Section>
+            <Section title={`En el tablero (${w.extras.length})`}>
+              {w.extras.length === 0 && <small className="muted">Todavía no hay widgets extra.</small>}
+              {w.extras.map((x) => (
+                <div className="ed-item" key={x.id}>
+                  <span>{label(x.type)}{x.type === 'weather' && x.city ? ` · ${x.city}` : ''}</span>
+                  <button className="btn btn--tiny" onClick={() => set({ extras: w.extras.map((e) => (e.id === x.id ? { ...e, x: 50, y: 50 } : e)) })}>Centrar</button>
+                  <button className="btn btn--tiny" onClick={() => set({ extras: w.extras.filter((e) => e.id !== x.id) })}>Quitar</button>
+                </div>
+              ))}
+            </Section>
+          </>
+        )}
 
-      <h4>Textos</h4>
-      <Row label="Nombre"><input className="wb-input" value={w.userName} maxLength={24} onChange={(e) => set({ userName: e.target.value })} /></Row>
-      <Row label="Texto vertical"><input className="wb-input" value={w.tagline} maxLength={24} placeholder="(vacío = sin texto)" onChange={(e) => set({ tagline: e.target.value })} /></Row>
-
-      <h4>Cristal y tamaño</h4>
-      <Range label="Desenfoque" v={w.blur} min={0} max={40} unit="px" onChange={(n) => set({ blur: n })} />
-      <Range label="Opacidad del tinte" v={w.tint} min={0} max={60} unit="%" onChange={(n) => set({ tint: n })} />
-      <Range label="Ancho del tablero" v={w.boardW} min={40} max={100} unit="%" onChange={(n) => set({ boardW: n })} />
-      <Range label="Alto del tablero" v={w.boardH} min={40} max={100} unit="%" onChange={(n) => set({ boardH: n })} />
-
-      <h4>Mostrar</h4>
-      {toggle('showClock', 'Reloj')}
-      {toggle('showCalendar', 'Calendario')}
-      {toggle('showGreeting', 'Saludo')}
-      {toggle('showPhotos', 'Fotos')}
-      {toggle('showMusic', 'Música')}
-      {toggle('showLinks', 'Columna de accesos')}
-
-      <h4>Widgets extra</h4>
-      <p className="muted wb-tip">Se colocan sobre el tablero: arrástralos desde su barra superior.</p>
-      <div className="wall-row wrap">
-        {EXTRA_TYPES.map((e) => (
-          <button key={e.type} className="btn" onClick={() => set({ extras: [...w.extras, { id: crypto.randomUUID(), type: e.type, x: 50, y: 50, ...(e.type === 'weather' ? { city: 'Madrid' } : {}) }] })}>+ {e.label}</button>
-        ))}
-      </div>
-
-      <h4>Accesos rápidos</h4>
-      {w.links.map((l) => (
-        <div className="line" key={l.id}>
-          <span title={l.target}>{l.name}</span>
-          <button className="btn" onClick={() => set({ links: w.links.filter((x) => x.id !== l.id) })}>Quitar</button>
-        </div>
-      ))}
-      <div className="wall-row">
-        <button className="btn btn--wide" onClick={() => void window.dock.pick('app').then((p) => p && addLink(p, (p.split(/[\\/]/).pop() ?? 'App').replace(/\.[^.]+$/, '')))}>Añadir aplicación…</button>
-      </div>
-      <div className="wall-row">
-        <input className="wb-input" placeholder="https://… (sitio web)" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addUrl()} />
-        <button className="btn" onClick={addUrl}>Añadir</button>
+        {tab === 'accesos' && (
+          <Section title="Accesos rápidos" hint="Iconos de la columna izquierda">
+            {w.links.length === 0 && <small className="muted">Sin accesos todavía.</small>}
+            {w.links.map((l) => (
+              <div className="ed-item" key={l.id}>
+                <span title={l.target}>{l.name}</span>
+                <button className="btn btn--tiny" onClick={() => set({ links: w.links.filter((x) => x.id !== l.id) })}>Quitar</button>
+              </div>
+            ))}
+            <button className="btn btn--wide" onClick={() => void window.dock.pick('app').then((p) => p && addLink(p, (p.split(/[\\/]/).pop() ?? 'App').replace(/\.[^.]+$/, '')))}>Añadir aplicación…</button>
+            <div className="wall-row">
+              <input className="wb-input" placeholder="https://… (sitio web)" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addUrl()} />
+              <button className="btn" onClick={addUrl}>Añadir</button>
+            </div>
+          </Section>
+        )}
       </div>
 
       <footer className="wb-editor-foot">
