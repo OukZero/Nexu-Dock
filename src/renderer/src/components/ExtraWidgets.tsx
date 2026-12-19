@@ -4,12 +4,12 @@ import type { ExtraWidget, SystemInfo, WeatherInfo } from '../../../shared/types
 const TITLES: Record<ExtraWidget['type'], string> = { notes: 'Notas', tasks: 'Tareas', system: 'Sistema', timer: 'Temporizador', weather: 'Clima' }
 
 /** Concede el foco del teclado a la ventana del tablero solo mientras se escribe (por defecto no roba el foco). */
-const typing = {
+export const typing = {
   onFocus: () => void window.dock.widgetsTyping(true),
   onBlur: () => void window.dock.widgetsTyping(false)
 }
 
-function useDebouncedSave<T>(value: T, save: (v: T) => void, ms = 450): void {
+export function useDebouncedSave<T>(value: T, save: (v: T) => void, ms = 450): void {
   const first = useRef(true)
   const saveRef = useRef(save)
   saveRef.current = save
@@ -113,7 +113,7 @@ function Timer() {
   )
 }
 
-function weatherText(code: number): string {
+export function weatherText(code: number): string {
   if (code === 0) return '☀️ Despejado'
   if (code <= 2) return '🌤️ Poco nublado'
   if (code === 3) return '☁️ Nublado'

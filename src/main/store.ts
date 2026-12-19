@@ -2,7 +2,7 @@
 import { app } from 'electron'
 import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
-import { DEFAULT_SETTINGS, DEFAULT_WIDGET, type DockSettings, type PinnedApp } from '../shared/types'
+import { DEFAULT_SETTINGS, DEFAULT_STUDY, DEFAULT_WIDGET, type DockSettings, type PinnedApp } from '../shared/types'
 
 export interface StoreData {
   pinned: PinnedApp[]
@@ -25,6 +25,8 @@ function migrate(raw: Record<string, unknown> = {}): DockSettings {
   if (!Array.isArray(widget.photos) || widget.photos.length !== 3) widget.photos = [null, null, null]
   if (!Array.isArray(widget.links)) widget.links = []
   if (!Array.isArray(widget.extras)) widget.extras = []
+  widget.study = { ...DEFAULT_STUDY, ...(widget.study ?? {}) }
+  if (widget.layout !== 'estudio') widget.layout = 'clasico'
   if (!Array.isArray(s.customThemes)) s.customThemes = []
   if (typeof s.customCss !== 'string') s.customCss = ''
   // Antes existían el estilo «escritorio» y el interruptor de cristal.

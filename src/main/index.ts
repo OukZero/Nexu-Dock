@@ -451,9 +451,9 @@ function registerIpc(): void {
       const g = (await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=es&name=${encodeURIComponent(q)}`)).json()) as { results?: { name: string; latitude: number; longitude: number }[] }
       const r = g.results?.[0]
       if (!r) return null
-      const w = (await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${r.latitude}&longitude=${r.longitude}&current=temperature_2m,weather_code,wind_speed_10m`)).json()) as { current?: { temperature_2m: number; weather_code: number; wind_speed_10m: number } }
+      const w = (await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${r.latitude}&longitude=${r.longitude}&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=4&timezone=auto`)).json()) as { current?: { temperature_2m: number; weather_code: number; wind_speed_10m: number }; daily?: { time: string[]; weather_code: number[]; temperature_2m_max: number[]; temperature_2m_min: number[] } }
       if (!w.current) return null
-      return { city: r.name, temp: Math.round(w.current.temperature_2m), code: w.current.weather_code, wind: Math.round(w.current.wind_speed_10m) }
+      return { city: r.name, temp: Math.round(w.current.temperature_2m), code: w.current.weather_code, wind: Math.round(w.current.wind_speed_10m), max: Math.round(w.daily?.temperature_2m_max?.[0] ?? w.current.temperature_2m), min: Math.round(w.daily?.temperature_2m_min?.[0] ?? w.current.temperature_2m), days: (w.daily?.time ?? []).slice(1, 4).map((d, i) => ({ label: ['dom','lun','mar','mié','jue','vie','sáb'][new Date(d + 'T12:00:00').getDay()], code: w.daily!.weather_code[i + 1], max: Math.round(w.daily!.temperature_2m_max[i + 1]) })) }
     } catch { return null }
   })
   // Escribir en el tablero (notas, tareas) necesita foco: se concede solo mientras dura el campo de texto.

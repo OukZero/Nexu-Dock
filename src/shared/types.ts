@@ -91,7 +91,7 @@ export const EXTRA_TYPES: { type: ExtraType; label: string }[] = [
 ]
 
 export interface SystemInfo { cpu: number; memUsed: number; memTotal: number }
-export interface WeatherInfo { city: string; temp: number; code: number; wind: number }
+export interface WeatherInfo { city: string; temp: number; code: number; wind: number; max?: number; min?: number; days?: { label: string; code: number; max: number }[] }
 
 export interface QuickLink {
   id: string
@@ -100,7 +100,41 @@ export interface QuickLink {
   target: string
 }
 
+export type WidgetLayout = 'clasico' | 'estudio'
+
+export interface StudyData {
+  schedule: { id: string; start: string; end: string; title: string; sub: string }[]
+  tasks: { id: string; text: string; when: string; done: boolean; star: boolean }[]
+  deadlines: { id: string; title: string; due: string; level: 'Alta' | 'Media' | 'Baja' }[]
+  notes: string
+  habits: { id: string; name: string; days: boolean[] }[]
+  city: string
+  focusMin: number
+  restMin: number
+  playlist: string
+  playlistSub: string
+  hour12: boolean
+}
+
+
+export const DEFAULT_STUDY: StudyData = {
+  schedule: [],
+  tasks: [],
+  deadlines: [],
+  notes: '',
+  habits: [{ id: 'h1', name: 'Estudiar', days: Array(7).fill(false) }, { id: 'h2', name: 'Ejercicio', days: Array(7).fill(false) }],
+  city: 'Madrid',
+  focusMin: 25,
+  restMin: 5,
+  playlist: 'Playlist de estudio',
+  playlistSub: 'Lo-Fi · Concentración',
+  hour12: false
+}
+
 export interface WidgetConfig {
+  /** Diseño del tablero: el clásico (cristal con personaje) o el panel de estudio. */
+  layout: WidgetLayout
+  study: StudyData
   enabled: boolean
   /** Imagen de fondo a pantalla completa (ruta). */
   bg: string | null
@@ -223,6 +257,8 @@ export const SKINS: { id: SkinId; label: string; hint: string }[] = [
 ]
 
 export const DEFAULT_WIDGET: WidgetConfig = {
+  layout: 'clasico',
+  study: DEFAULT_STUDY,
   enabled: false,
   bg: null,
   bgDim: 10,

@@ -38,6 +38,10 @@ export const IconSkip = ({ back, ...p }: P & { back?: boolean }) => (
   <Base {...p}><g transform={back ? "translate(24 0) scale(-1 1)" : undefined}><path d="M6 5.5v13l9-6.5z" fill="currentColor" /><path d="M18 5v14" /></g></Base>
 )
 
+export const IconHeart = ({ filled, ...p }: P & { filled?: boolean }) => (
+  <Base {...p}><path d="M12 19.5s-7-4.3-7-9.6A3.9 3.9 0 0 1 12 7.4a3.9 3.9 0 0 1 7 2.5c0 5.3-7 9.6-7 9.6z" fill={filled ? 'currentColor' : 'none'} /></Base>
+)
+
 export const IconSearch = (p: P) => (
   <Base {...p}><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></Base>
 )

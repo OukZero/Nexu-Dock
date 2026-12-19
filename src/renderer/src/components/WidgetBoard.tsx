@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode, type WheelEvent as RWheelEvent } from 'react'
 import { DEFAULT_WIDGET, EXTRA_TYPES, type DockSettings, type DockState, type MediaState, type QuickLink, type WidgetConfig } from '../../../shared/types'
 import { appearanceVars, applyTheme } from '../appearance'
-import { IconGear, IconPause, IconPlay, IconSkip, IconVolume } from './Icons'
+import { IconGear, IconHeart, IconNexu, IconPause, IconPlay, IconSkip, IconVolume } from './Icons'
 import { Switch } from './Panels'
 import { ExtraCard } from './ExtraWidgets'
+import { StudyBoard } from './StudyBoard'
 
-const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
-const DAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const WEEK_HEAD = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 const pct = (v: number, min: number, max: number): string => `${((v - min) / (max - min)) * 100}%`
 
 /** Carga una imagen del disco como data URL (el renderer no puede leer rutas locales directamente). */
@@ -36,7 +38,7 @@ function Clock({ now }: { now: Date }) {
   return (
     <div className="wb-clock">
       <div className="wb-time">{hh}<span>:</span>{mm}</div>
-      <div className="wb-date">{DAYS[(now.getDay() + 6) % 7]} {String(now.getDate()).padStart(2, '0')}/{String(now.getMonth() + 1).padStart(2, '0')}</div>
+      <div className="wb-date">{DAYS[(now.getDay() + 6) % 7]} {String(now.getMonth() + 1).padStart(2, '0')}/{String(now.getDate()).padStart(2, '0')}</div>
     </div>
   )
 }
@@ -44,14 +46,14 @@ function Clock({ now }: { now: Date }) {
 function Calendar({ now }: { now: Date }) {
   const y = now.getFullYear()
   const m = now.getMonth()
-  const lead = (new Date(y, m, 1).getDay() + 6) % 7
+  const lead = new Date(y, m, 1).getDay() // semana desde domingo
   const total = new Date(y, m + 1, 0).getDate()
   const cells: (number | null)[] = [...Array(lead).fill(null), ...Array.from({ length: total }, (_, i) => i + 1)]
   return (
     <div className="wb-cal">
       <strong>{MONTHS[m]}</strong>
       <div className="wb-cal-grid">
-        {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d, i) => <b key={i}>{d}</b>)}
+        {WEEK_HEAD.map((d, i) => <b key={i}>{d}</b>)}
         {cells.map((d, i) => <span key={i} className={d === now.getDate() ? 'is-today' : ''}>{d ?? ''}</span>)}
       </div>
       <i className="wb-cal-bar" />
@@ -61,6 +63,7 @@ function Calendar({ now }: { now: Date }) {
 
 function Music() {
   const [media, setMedia] = useState<MediaState | null>(null)
+  const [liked, setLiked] = useState(false)
   useEffect(() => {
     let alive = true
     const load = (): void => void window.dock.media('get').then((m) => alive && setMedia(m))
@@ -81,6 +84,7 @@ function Music() {
         <button disabled={!ok} onClick={() => act('prev')} title="Anterior"><IconSkip back width={14} height={14} /></button>
         <button disabled={!ok} onClick={() => act('playpause')} title="Reproducir / pausar">{media?.playing ? <IconPause width={15} height={15} /> : <IconPlay width={15} height={15} />}</button>
         <button disabled={!ok} onClick={() => act('next')} title="Siguiente"><IconSkip width={14} height={14} /></button>
+        <button className={liked ? 'is-liked' : ''} onClick={() => setLiked((v) => !v)} title="Me gusta"><IconHeart width={14} height={14} filled={liked} /></button>
       </div>
     </div>
   )
@@ -142,7 +146,8 @@ export function WidgetBoard() {
   }, [])
 
   // Sin imagen de fondo la ventana es transparente: los clics fuera del tablero pasan al escritorio.
-  const solid = !!bg || editing
+  const estudio = w.layout === 'estudio'
+  const solid = !!bg || editing || estudio
   useEffect(() => {
     let ignoring: boolean | null = null
     const set = (v: boolean): void => { if (v !== ignoring) { ignoring = v; void window.dock.setIgnoreMouse(v) } }
@@ -193,7 +198,7 @@ export function WidgetBoard() {
   })
 
   return (
-    <div className={`wb edge-${s.edge} ${bg ? 'has-bg' : ''} ${editing ? 'is-editing' : ''}`} style={{ ...style, backgroundImage: bg ? `url(${bg})` : undefined }}>
+    <div className={`wb edge-${s.edge} ${bg ? 'has-bg' : ''} ${estudio ? 'layout-estudio' : ''} ${editing ? 'is-editing' : ''}`} style={{ ...style, backgroundImage: bg ? `url(${bg})` : undefined }}>
       {bg && <div className="wb-dim" style={{ opacity: w.bgDim / 100 }} />}
 
       {(
@@ -206,7 +211,8 @@ export function WidgetBoard() {
       )}
 
       <div className="wb-stage" ref={stageRef}>
-        <section className="wb-board" ref={boardRef} style={{ width: `${w.boardW}%`, height: `${w.boardH}%` }}>
+        {estudio && <StudyBoard now={now} userName={w.userName} tagline={w.tagline} study={w.study} onChange={(p) => setWidget({ study: { ...w.study, ...p } })} />}
+        {!estudio && <section className="wb-board" ref={boardRef} style={{ width: `${w.boardW}%`, height: `${w.boardH}%` }}>
           <div className="wb-glass" />
 
           {char && (
@@ -232,9 +238,10 @@ export function WidgetBoard() {
 
           <div className="wb-col wb-col--r">
             <div className="wb-user">
+              <span className="wb-logo"><IconNexu width={16} height={16} /></span>
               <span className="wb-user-pill"><b>{w.userName}</b><i>{w.userName.slice(0, 1).toUpperCase()}</i></span>
             </div>
-            {w.showGreeting && <h2 className="wb-hello">Hola, {w.userName}!!</h2>}
+            {w.showGreeting && <h2 className="wb-hello">Hi {w.userName}!!</h2>}
             {w.showPhotos && (
               <div className="wb-photos">
                 <Photo className="p0" path={w.photos[0]} editing={editing} onPick={photoPick(0)} />
@@ -244,7 +251,7 @@ export function WidgetBoard() {
             )}
             {w.showMusic && <Music />}
           </div>
-        </section>
+        </section>}
         {w.extras.map((x) => (
           <ExtraCard key={x.id} x={x} editing={editing} stageRef={stageRef} onChange={(p) => setWidget({ extras: w.extras.map((e) => (e.id === x.id ? { ...e, ...p } : e)) })} onRemove={() => setWidget({ extras: w.extras.filter((e) => e.id !== x.id) })} />
         ))}
@@ -357,9 +364,25 @@ function Editor({ w, set, onClose, onDisable }: { state: DockState; w: WidgetCon
 
         {tab === 'tablero' && (
           <>
+            <Section title="Diseño" hint="Cambia toda la composición del tablero">
+              <div className="ed-chips">
+                <button className={w.layout === 'clasico' ? 'is-on' : ''} onClick={() => set({ layout: 'clasico' })}>Clásico</button>
+                <button className={w.layout === 'estudio' ? 'is-on' : ''} onClick={() => set({ layout: 'estudio' })}>Estudio</button>
+              </div>
+              <small className="muted">Estudio: saludo, reloj, calendario, horario, clima, tareas, temporizador, plazos, notas, música y hábitos.</small>
+            </Section>
+            {w.layout === 'estudio' && (
+              <Section title="Panel de estudio">
+                <label className="ed-field"><span>Ciudad del clima</span><input className="wb-input" value={w.study.city} onChange={(e) => set({ study: { ...w.study, city: e.target.value } })} /></label>
+                <label className="ed-field"><span>Lista de música (sin reproducir nada)</span><input className="wb-input" value={w.study.playlist} onChange={(e) => set({ study: { ...w.study, playlist: e.target.value } })} /></label>
+                <Range label="Enfoque" v={w.study.focusMin} min={5} max={90} unit=" min" onChange={(n) => set({ study: { ...w.study, focusMin: n } })} />
+                <Range label="Descanso" v={w.study.restMin} min={1} max={30} unit=" min" onChange={(n) => set({ study: { ...w.study, restMin: n } })} />
+                <Toggle label="Reloj de 12 h (AM/PM)" checked={w.study.hour12} onChange={(v) => set({ study: { ...w.study, hour12: v } })} />
+              </Section>
+            )}
             <Section title="Textos">
               <label className="ed-field"><span>Nombre</span><input className="wb-input" value={w.userName} maxLength={24} onChange={(e) => set({ userName: e.target.value })} /></label>
-              <label className="ed-field"><span>Texto vertical</span><input className="wb-input" value={w.tagline} maxLength={24} placeholder="(vacío = sin texto)" onChange={(e) => set({ tagline: e.target.value })} /></label>
+              <label className="ed-field"><span>Texto vertical</span><input className="wb-input" value={w.tagline} maxLength={60} placeholder="(vacío = sin texto)" onChange={(e) => set({ tagline: e.target.value })} /></label>
             </Section>
             <Section title="Cristal">
               <Range label="Desenfoque" v={w.blur} min={0} max={40} unit="px" onChange={(n) => set({ blur: n })} />
