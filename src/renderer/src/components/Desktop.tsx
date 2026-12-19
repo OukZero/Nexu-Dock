@@ -2,13 +2,15 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { DockState } from '../../../shared/types'
 import { Dock } from './Dock'
 import { WidgetsPanel, type PanelId } from './Panels'
-import { IconApp, IconBluetooth, IconGear, IconSearch, IconSpark, IconVolume, IconWidgets, IconWifi } from './Icons'
+import { IconApp, IconBluetooth, IconGear, IconMove, IconSearch, IconSpark, IconVolume, IconWidgets, IconWifi } from './Icons'
 
 interface Props {
   state: DockState
   activePanel: PanelId | null
   onPanel: (p: PanelId) => void
   onChanged: () => void
+  editing?: boolean
+  onEdit: () => void
   children?: ReactNode
 }
 
@@ -28,7 +30,7 @@ function greeting(): string {
 }
 
 /** Estilo escritorio: columna de iconos a la izquierda, tablero de widgets con fondo opcional y dock inferior. */
-export function Desktop({ state, activePanel, onPanel, onChanged, children }: Props) {
+export function Desktop({ state, activePanel, onPanel, onChanged, editing, onEdit, children }: Props) {
   const { settings } = state
   const [dash, setDash] = useState(false)
   const [bg, setBg] = useState<string | null>(null)
@@ -78,6 +80,9 @@ export function Desktop({ state, activePanel, onPanel, onChanged, children }: Pr
             {b.icon}
           </button>
         ))}
+        <button className={`icon-btn ${editing ? 'is-active' : ''}`} title="Editar posición y tamaño" onClick={onEdit}>
+          <IconMove />
+        </button>
       </nav>
 
       {dash && (
@@ -87,7 +92,7 @@ export function Desktop({ state, activePanel, onPanel, onChanged, children }: Pr
         </section>
       )}
 
-      {activePanel && <div className="desk-panel">{children}</div>}
+      {(activePanel || editing) && <div className="desk-panel">{children}</div>}
 
       <div className="desk-dock">
         <Dock state={state} activePanel={activePanel} onPanel={onPanel} onChanged={onChanged} bare />

@@ -580,16 +580,15 @@ function SettingsPanel({ state, onChanged, onEdit }: Props) {
         ))}
       </div>
 
-      {s.style === 'escritorio' ? (
+      {s.style === 'escritorio' && (
         <div className="wall-row">
           <button className="btn btn--wide" onClick={() => void window.dock.wallpaperPick().then(onChanged)}>Elegir imagen de fondo…</button>
           {s.wallpaper && <button className="btn" onClick={() => void set({ wallpaper: null })}>Quitar</button>}
         </div>
-      ) : (
+      )}
       <button className="btn btn--primary btn--wide" onClick={onEdit}>
         <IconMove width={16} height={16} /> Editar posición y tamaño
       </button>
-      )}
 
       <Card className="list">
         <div className="line">

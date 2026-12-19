@@ -649,3 +649,7 @@ kbd {
 .wall-row { display: flex; gap: 8px; }
 .style-grid { grid-template-columns: repeat(4, 1fr); }
 .style-preview--escritorio { border-radius: 8px; }
+.dock--escritorio.edge-top .desk-dock { bottom: auto; top: 14px; }
+.dock--escritorio.edge-top .desk-panel { bottom: auto; top: calc(var(--bar-h, 72px) + 30px); }
+.desk-panel .edit-bar { width: min(calc(100vw - 200px), 600px); }
+.desk-dock .bar { width: var(--bar-w, auto); }

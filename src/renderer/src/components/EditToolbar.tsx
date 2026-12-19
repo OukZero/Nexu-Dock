@@ -30,7 +30,9 @@ export function EditToolbar({ settings: s, areaWidth, onSet, onReset, onDone }: 
       <header className="edit-head">
         <span className="edit-badge"><IconMove width={15} height={15} /> Modo edición</span>
         <span className="muted">
-          {wheel
+          {s.style === 'escritorio'
+            ? 'Elige arriba o abajo para el dock y ajusta el tamaño de los iconos.'
+            : wheel
             ? 'La rueda queda anclada a un lado de la pantalla: elige el lado y la altura.'
             : flush
               ? 'El estilo «Barra» ocupa todo el ancho y no se puede mover.'
@@ -109,6 +111,7 @@ export function EditToolbar({ settings: s, areaWidth, onSet, onReset, onDone }: 
       </div>
 
       <footer className="edit-actions">
+        {s.style === 'escritorio' && <button className="btn" onClick={() => void window.dock.wallpaperPick().then((p) => { if (p) onSet({ wallpaper: p }) })}>Imagen de fondo…</button>}
         {flush && <button className="btn" onClick={() => onSet({ style: 'flotante' })}>Cambiar a Flotante</button>}
         <button className="btn" onClick={() => { onSet({ barWidth: 0, iconSize: 46, side: 'right', wheelY: 50, edge: 'bottom', displayId: null }); onReset() }}>Restablecer todo</button>
         <button className="btn btn--primary" onClick={onDone}>Listo</button>

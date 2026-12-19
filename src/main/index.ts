@@ -332,10 +332,10 @@ function registerIpc(): void {
       properties: ['openFile'],
       filters: [{ name: 'Imágenes', extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp'] }]
     })
-    if (res.canceled || !res.filePaths[0]) return false
+    if (res.canceled || !res.filePaths[0]) return null
     store().settings = { ...store().settings, wallpaper: res.filePaths[0] }
     saveStore()
-    return true
+    return res.filePaths[0]
   })
   ipcMain.handle('dock:wallpaper-get', () => {
     const p = store().settings.wallpaper

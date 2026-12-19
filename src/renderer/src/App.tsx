@@ -65,7 +65,7 @@ export default function App() {
   const vars = {
     ['--icon' as string]: `${s.iconSize}px`,
     ['--bar-h' as string]: `${s.iconSize + (s.style === 'barra' ? 18 : 26)}px`,
-    ['--bar-w' as string]: s.style === 'barra' ? '100%' : `${Math.min(state.area.width, s.barWidth || autoBarWidth(state.area.width))}px`
+    ['--bar-w' as string]: s.style === 'barra' ? '100%' : s.style === 'escritorio' ? (s.barWidth ? `${s.barWidth}px` : 'auto') : `${Math.min(state.area.width, s.barWidth || autoBarWidth(state.area.width))}px`
   } as CSSProperties
 
   const toolbar = editing && (
@@ -107,9 +107,9 @@ export default function App() {
 
   if (s.style === 'escritorio') {
     return (
-      <div className={`shell dock--escritorio is-glass ${s.glass ? 'is-glass-strong' : ''}`} style={vars}>
-        <Desktop state={state} activePanel={panel} onPanel={(p) => setPanel((cur) => (cur === p ? null : p))} onChanged={refresh}>
-          {panelEl}
+      <div className={`shell dock--escritorio edge-${s.edge} is-glass ${editing ? 'is-editing' : ''}`} style={vars}>
+        <Desktop state={state} activePanel={panel} onPanel={(p) => setPanel((cur) => (cur === p ? null : p))} onChanged={refresh} editing={editing} onEdit={() => { setPanel(null); setEditing((v) => !v) }}>
+          {toolbar}{panelEl}
         </Desktop>
       </div>
     )
