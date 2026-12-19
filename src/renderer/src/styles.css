@@ -105,6 +105,12 @@
   --disc: rgba(247, 252, 249, 0.93); --ring: rgba(10, 70, 50, 0.2); --tile: #ffffff; --tile-fg: #1f3329;
   --ok: #1f9d57; --warn: #c27a0a; --danger: #d6334a;
 }
+[data-theme='aurora'] {
+  --surface: #0c0b1f; --surface-2: #131229; --surface-3: #1d1a3a; --surface-hover: #2a2650;
+  --bar: rgba(18, 16, 40, 0.94); --muted: #9a97c4; --icon-fg: #c9c6ee; --off: #5c5990;
+  --accent: #8b5cf6; --accent-2: #6d3fe0; --grad: linear-gradient(135deg, #8b5cf6, #5b3bd6);
+  --disc: rgba(12, 11, 31, 0.88); --tile: #efeaff; --tile-fg: #2a1f5c;
+}
 [data-theme='cielo'] {
   color-scheme: light;
   --surface: #e9f1fb; --surface-2: #ffffff; --surface-3: #d5e3f5; --surface-hover: #c2d6ef;

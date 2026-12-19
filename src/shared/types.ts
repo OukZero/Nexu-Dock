@@ -16,7 +16,7 @@ export interface PinnedApp {
 
 export type ThemeId =
   | 'terracota' | 'medianoche' | 'bosque' | 'grafito' | 'violeta' | 'rosa' | 'claro'
-  | 'sakura' | 'oceano' | 'neon' | 'atardecer' | 'menta' | 'cielo'
+  | 'sakura' | 'oceano' | 'neon' | 'atardecer' | 'menta' | 'cielo' | 'aurora'
 
 export interface DockSettings {
   style: BarStyle
@@ -209,7 +209,8 @@ export const THEMES: { id: ThemeId; label: string; colors: [string, string, stri
   { id: 'neon', label: 'Neón', colors: ['#0b0b12', '#16101f', '#ff2ea6'] },
   { id: 'atardecer', label: 'Atardecer', colors: ['#1d1424', '#33192d', '#ff9a4d'] },
   { id: 'menta', label: 'Menta', colors: ['#eef6f2', '#ffffff', '#1fa37a'] },
-  { id: 'cielo', label: 'Cielo', colors: ['#e9f1fb', '#ffffff', '#3b82f6'] }
+  { id: 'cielo', label: 'Cielo', colors: ['#e9f1fb', '#ffffff', '#3b82f6'] },
+  { id: 'aurora', label: 'Aurora', colors: ['#0c0b1f', '#1d1a3a', '#8b5cf6'] }
 ]
 
 export const SKINS: { id: SkinId; label: string; hint: string }[] = [
