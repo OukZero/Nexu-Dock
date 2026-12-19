@@ -1,6 +1,9 @@
 // Tipos compartidos entre el proceso principal, el preload y el renderer.
 
-export type BarStyle = 'barra' | 'flotante' | 'rueda' | 'escritorio'
+export type BarStyle = 'barra' | 'flotante' | 'rueda'
+
+/** Rediseños de la barra (forma, bordes y relieve); independientes del tema de color. */
+export type SkinId = 'clasico' | 'cristal' | 'minimal' | 'neon' | 'burbuja' | 'retro'
 
 export interface PinnedApp {
   id: string
@@ -11,7 +14,9 @@ export interface PinnedApp {
   icon?: string | null
 }
 
-export type ThemeId = 'terracota' | 'medianoche' | 'bosque' | 'grafito' | 'violeta' | 'rosa' | 'claro'
+export type ThemeId =
+  | 'terracota' | 'medianoche' | 'bosque' | 'grafito' | 'violeta' | 'rosa' | 'claro'
+  | 'sakura' | 'oceano' | 'neon' | 'atardecer' | 'menta' | 'cielo'
 
 export interface DockSettings {
   style: BarStyle
@@ -37,10 +42,55 @@ export interface DockSettings {
   edge: 'bottom' | 'top'
   /** Estilo rueda: altura del centro sobre el área de trabajo, en % (0-100). */
   wheelY: number
-  /** Aspecto de cristal esmerilado (translúcido). */
-  glass: boolean
-  /** Estilo escritorio: ruta de la imagen de fondo; null = sin imagen. */
-  wallpaper: string | null
+  /** Rediseño de la barra. */
+  skin: SkinId
+  /** Radio de las esquinas en px; null = el del rediseño. */
+  radius: number | null
+  /** Opacidad del fondo de la barra, 30-100. */
+  barAlpha: number
+  /** Color de acento propio (#rrggbb); null = el del tema. */
+  accent: string | null
+  /** Modo widget: tablero fijo en el escritorio, por debajo de las ventanas, hasta que se desactive. */
+  widget: WidgetConfig
+}
+
+export interface QuickLink {
+  id: string
+  name: string
+  /** Ruta a una aplicación o dirección http(s). */
+  target: string
+}
+
+export interface WidgetConfig {
+  enabled: boolean
+  /** Imagen de fondo a pantalla completa (ruta). */
+  bg: string | null
+  /** Oscurecer el fondo, 0-80 %. */
+  bgDim: number
+  /** Imagen del personaje (mejor PNG con fondo transparente) y su colocación sobre el tablero, en %. */
+  char: string | null
+  charX: number
+  charY: number
+  charScale: number
+  charFlip: boolean
+  /** Tres fotos de la columna derecha. */
+  photos: (string | null)[]
+  userName: string
+  /** Texto vertical junto al personaje. */
+  tagline: string
+  /** Tamaño del tablero como % del área libre. */
+  boardW: number
+  boardH: number
+  /** Cristal del tablero: desenfoque en px y opacidad del tinte, 0-60 %. */
+  blur: number
+  tint: number
+  showClock: boolean
+  showCalendar: boolean
+  showMusic: boolean
+  showPhotos: boolean
+  showLinks: boolean
+  showGreeting: boolean
+  links: QuickLink[]
 }
 
 export interface DisplayInfo {
@@ -112,8 +162,48 @@ export const THEMES: { id: ThemeId; label: string; colors: [string, string, stri
   { id: 'grafito', label: 'Grafito', colors: ['#151515', '#242424', '#d4d4d8'] },
   { id: 'violeta', label: 'Violeta', colors: ['#1a1424', '#2a203c', '#b78cff'] },
   { id: 'rosa', label: 'Rosa', colors: ['#221419', '#382129', '#ff7aa8'] },
-  { id: 'claro', label: 'Claro', colors: ['#f3f1ee', '#faf8f5', '#d2602f'] }
+  { id: 'claro', label: 'Claro', colors: ['#f3f1ee', '#faf8f5', '#d2602f'] },
+  { id: 'sakura', label: 'Sakura', colors: ['#fdf0f4', '#ffffff', '#e8648f'] },
+  { id: 'oceano', label: 'Océano', colors: ['#0e1b21', '#162930', '#2fc6c0'] },
+  { id: 'neon', label: 'Neón', colors: ['#0b0b12', '#16101f', '#ff2ea6'] },
+  { id: 'atardecer', label: 'Atardecer', colors: ['#1d1424', '#33192d', '#ff9a4d'] },
+  { id: 'menta', label: 'Menta', colors: ['#eef6f2', '#ffffff', '#1fa37a'] },
+  { id: 'cielo', label: 'Cielo', colors: ['#e9f1fb', '#ffffff', '#3b82f6'] }
 ]
+
+export const SKINS: { id: SkinId; label: string; hint: string }[] = [
+  { id: 'clasico', label: 'Clásico', hint: 'Sólido y limpio' },
+  { id: 'cristal', label: 'Cristal', hint: 'Translúcido' },
+  { id: 'minimal', label: 'Minimal', hint: 'Ligero, sin bordes' },
+  { id: 'neon', label: 'Neón', hint: 'Borde luminoso' },
+  { id: 'burbuja', label: 'Burbuja', hint: 'Redondeado total' },
+  { id: 'retro', label: 'Retro', hint: 'Biselado cuadrado' }
+]
+
+export const DEFAULT_WIDGET: WidgetConfig = {
+  enabled: false,
+  bg: null,
+  bgDim: 10,
+  char: null,
+  charX: 50,
+  charY: 50,
+  charScale: 100,
+  charFlip: false,
+  photos: [null, null, null],
+  userName: 'Nexu',
+  tagline: '',
+  boardW: 88,
+  boardH: 78,
+  blur: 14,
+  tint: 22,
+  showClock: true,
+  showCalendar: true,
+  showMusic: true,
+  showPhotos: true,
+  showLinks: true,
+  showGreeting: true,
+  links: []
+}
 
 export const DEFAULT_SETTINGS: DockSettings = {
   style: 'flotante',
@@ -128,8 +218,11 @@ export const DEFAULT_SETTINGS: DockSettings = {
   theme: 'terracota',
   displayId: null,
   edge: 'bottom',
-  glass: false,
-  wallpaper: null
+  skin: 'clasico',
+  radius: null,
+  barAlpha: 100,
+  accent: null,
+  widget: DEFAULT_WIDGET
 }
 
 export const ICON_SIZE_RANGE = { min: 32, max: 72 }

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { autoBarWidth, type DockSettings, type DockState } from '../../shared/types'
 import { warmUp } from './cache'
+import { appearanceVars } from './appearance'
 import { Dock } from './components/Dock'
-import { Desktop } from './components/Desktop'
 import { Wheel } from './components/Wheel'
 import { EditToolbar } from './components/EditToolbar'
 import { Panel, type PanelId } from './components/Panels'
@@ -65,8 +65,10 @@ export default function App() {
   const vars = {
     ['--icon' as string]: `${s.iconSize}px`,
     ['--bar-h' as string]: `${s.iconSize + (s.style === 'barra' ? 18 : 26)}px`,
-    ['--bar-w' as string]: s.style === 'barra' ? '100%' : s.style === 'escritorio' ? (s.barWidth ? `${s.barWidth}px` : 'auto') : `${Math.min(state.area.width, s.barWidth || autoBarWidth(state.area.width))}px`
+    ['--bar-w' as string]: s.style === 'barra' ? '100%' : `${Math.min(state.area.width, s.barWidth || autoBarWidth(state.area.width))}px`,
+    ...appearanceVars(s)
   } as CSSProperties
+  const look = `skin-${s.skin} ${s.skin === 'cristal' ? 'is-glass' : ''}`
 
   const toolbar = editing && (
     <EditToolbar
@@ -90,7 +92,7 @@ export default function App() {
 
   if (s.style === 'rueda') {
     return (
-      <div className={`shell dock--rueda ${s.glass ? 'is-glass' : ''} ${editing ? 'is-editing' : ''}`} style={vars}>
+      <div className={`shell dock--rueda ${look} ${editing ? 'is-editing' : ''}`} style={vars}>
         <Wheel
           state={state}
           activePanel={panel}
@@ -105,16 +107,6 @@ export default function App() {
     )
   }
 
-  if (s.style === 'escritorio') {
-    return (
-      <div className={`shell dock--escritorio edge-${s.edge} is-glass ${editing ? 'is-editing' : ''}`} style={vars}>
-        <Desktop state={state} activePanel={panel} onPanel={(p) => setPanel((cur) => (cur === p ? null : p))} onChanged={refresh} editing={editing} onEdit={() => { setPanel(null); setEditing((v) => !v) }}>
-          {toolbar}{panelEl}
-        </Desktop>
-      </div>
-    )
-  }
-
   const dock = (
     <Dock
       state={state}
@@ -125,7 +117,7 @@ export default function App() {
   )
 
   return (
-    <div className={`shell dock--${s.style} edge-${s.edge} ${s.glass ? 'is-glass' : ''} ${editing ? 'is-editing' : ''}`} style={vars}>
+    <div className={`shell dock--${s.style} edge-${s.edge} ${look} ${editing ? 'is-editing' : ''}`} style={vars}>
       {/* Arriba la barra va primero y los paneles se despliegan hacia abajo. */}
       {s.edge === 'top' ? dock : <>{toolbar}{panelEl}{dock}</>}
       {s.edge === 'top' && <>{toolbar}{panelEl}</>}

@@ -14,8 +14,15 @@ const dock = {
   windows: (): Promise<OpenWindowEntry[]> => ipcRenderer.invoke('dock:windows'),
   focus: (pid: number): Promise<boolean> => ipcRenderer.invoke('dock:focus', pid),
   media: (action: 'get' | 'playpause' | 'next' | 'prev'): Promise<MediaState> => ipcRenderer.invoke('dock:media', action),
-  wallpaperPick: (): Promise<string | null> => ipcRenderer.invoke('dock:wallpaper-pick'),
-  wallpaperGet: (): Promise<string | null> => ipcRenderer.invoke('dock:wallpaper-get'),
+  pick: (kind: 'image' | 'app'): Promise<string | null> => ipcRenderer.invoke('dock:pick', kind),
+  imageGet: (path: string | null): Promise<string | null> => ipcRenderer.invoke('dock:image-get', path),
+  widgetsEdit: (on: boolean): Promise<boolean> => ipcRenderer.invoke('widgets:edit', on),
+  widgetsOpenEditor: (): Promise<boolean> => ipcRenderer.invoke('widgets:open-editor'),
+  onOpenEditor: (cb: () => void): (() => void) => {
+    const h = (): void => cb()
+    ipcRenderer.on('widgets:open-editor', h)
+    return () => ipcRenderer.removeListener('widgets:open-editor', h)
+  },
   audioGet: (): Promise<AudioState> => ipcRenderer.invoke('dock:audio-get'),
   audioSet: (volume: number): Promise<AudioState> => ipcRenderer.invoke('dock:audio-set', volume),
   audioMute: (muted: boolean): Promise<AudioState> => ipcRenderer.invoke('dock:audio-mute', muted),

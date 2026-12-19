@@ -2,13 +2,14 @@
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, screen, shell } from 'electron'
 import { basename, extname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { listApps, iconFor } from './apps'
 import { loadStore, saveStore, store } from './store'
 import { runPs } from './ps'
 import { abortChat, resetChat, streamChat } from './chat'
 import { setWindowsTaskbarVisible } from './taskbar'
 import { releaseAppBar, reservation, reserveAppBar } from './appbar'
+import { sendToBottom } from './zorder'
 import { BAR_WIDTH_MIN, autoBarWidth } from '../shared/types'
 import type { MediaState, AudioState, DisplayInfo, BluetoothDevice, DockSettings, DockState, NetworkState, OpenWindowEntry, PinnedApp, TrayAppEntry } from '../shared/types'
 
@@ -20,6 +21,10 @@ const EDIT_WIDTH = 600
 const BOTTOM_MARGIN = 12
 
 let win: BrowserWindow | null = null
+/** Tablero del modo widget: ventana aparte, fija en el escritorio y por debajo del resto. */
+let wwin: BrowserWindow | null = null
+let widgetEditing = false
+let bottomTimer: NodeJS.Timeout | null = null
 let panelOpen = false
 let editing = false
 
@@ -89,7 +94,6 @@ function wheelLayout(s: DockSettings): Electron.Rectangle {
 
 function layoutFor(s: DockSettings, open: boolean, edit: boolean): Electron.Rectangle {
   if (s.style === 'rueda') return wheelLayout(s)
-  if (s.style === 'escritorio') return areaOf(s) // ventana a pantalla completa, transparente al clic fuera de lo interactivo
   const wa = areaOf(s)
   const flush = s.style === 'barra'
   const barW = flush ? wa.width : Math.min(wa.width, Math.max(BAR_WIDTH_MIN, s.barWidth || autoBarWidth(wa.width)))
@@ -113,9 +117,71 @@ function applyLayout(): void {
   if (!win) return
   const s = store().settings
   win.setMovable(editing && s.style === 'flotante')
-  if (s.style !== 'rueda' && s.style !== 'escritorio') win.setIgnoreMouseEvents(false)
+  if (s.style !== 'rueda') win.setIgnoreMouseEvents(false)
   win.setBounds(layoutFor(s, panelOpen, editing))
   syncAppBar()
+  syncWidgets()
+}
+
+function rendererLoad(w: BrowserWindow, hash?: string): void {
+  if (process.env.ELECTRON_RENDERER_URL) void w.loadURL(process.env.ELECTRON_RENDERER_URL + (hash ? '#' + hash : ''))
+  else void w.loadFile(join(__dirname, '../renderer/index.html'), hash ? { hash } : undefined)
+}
+
+// ---------- Modo widget ----------
+
+function createWidgetWindow(): void {
+  wwin = new BrowserWindow({
+    ...areaOf(store().settings),
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    skipTaskbar: true,
+    // Sin foco: hacer clic en el tablero no lo sube por encima de las demás ventanas.
+    focusable: false,
+    show: false,
+    title: 'Nexu Widgets',
+    webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: false }
+  })
+  rendererLoad(wwin, 'widgets')
+  wwin.once('ready-to-show', () => { wwin?.showInactive(); if (wwin && !widgetEditing) sendToBottom(wwin) })
+  wwin.on('closed', () => { wwin = null; widgetEditing = false })
+  // Windows puede subirla al mostrar el escritorio o cambiar de ventana: se vuelve a dejar al fondo.
+  if (!bottomTimer) bottomTimer = setInterval(() => { if (wwin && !widgetEditing) sendToBottom(wwin) }, 1500)
+}
+
+/** Crea, mueve o cierra el tablero según la configuración. */
+function syncWidgets(): void {
+  const s = store().settings
+  if (!s.widget.enabled) {
+    if (wwin) { widgetEditing = false; wwin.close() }
+    if (bottomTimer) { clearInterval(bottomTimer); bottomTimer = null }
+    return
+  }
+  if (!wwin) { createWidgetWindow(); return }
+  wwin.setBounds(areaOf(s))
+  if (!widgetEditing) sendToBottom(wwin)
+}
+
+function setWidgetEditing(on: boolean): void {
+  if (!wwin) return
+  widgetEditing = on
+  if (on) {
+    // Para escribir hace falta foco y quedar por encima mientras se edita; la barra sigue encima de todo.
+    wwin.setFocusable(true)
+    wwin.setAlwaysOnTop(true, 'floating')
+    wwin.focus()
+    win?.moveTop()
+  } else {
+    wwin.setAlwaysOnTop(false)
+    wwin.setFocusable(false)
+    sendToBottom(wwin)
+  }
 }
 
 function createWindow(): void {
@@ -141,8 +207,7 @@ function createWindow(): void {
   })
   win.setAlwaysOnTop(true, 'floating')
 
-  if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL)
-  else void win.loadFile(join(__dirname, '../renderer/index.html'))
+  rendererLoad(win)
 
   win.once('ready-to-show', () => win?.showInactive())
   win.on('closed', () => { win = null })
@@ -225,13 +290,15 @@ function registerIpc(): void {
     }))
   )
 
-  ipcMain.handle('dock:settings-set', (_e, partial: Partial<DockSettings>) => {
+  ipcMain.handle('dock:settings-set', (e, partial: Partial<DockSettings>) => {
     const cur = store().settings
     // Cambiar de pantalla o de borde invalida la posición manual guardada.
     const moved = ('displayId' in partial && partial.displayId !== cur.displayId) || ('edge' in partial && partial.edge !== cur.edge)
     store().settings = { ...cur, ...partial, ...(moved && !('pos' in partial) ? { pos: null } : {}) }
     saveStore()
     applyLayout()
+    // El tablero y la barra son ventanas distintas: la que no hizo el cambio relee la configuración.
+    for (const w of BrowserWindow.getAllWindows()) if (w.webContents !== e.sender) w.webContents.send('dock:settings-changed')
     return store().settings
   })
 
@@ -274,6 +341,7 @@ function registerIpc(): void {
   })
 
   ipcMain.handle('dock:launch', async (_e, path: string) => {
+    if (/^https?:\/\//i.test(path)) { await shell.openExternal(path); return true }
     const err = await shell.openPath(path)
     return err === '' ? true : err
   })
@@ -325,30 +393,62 @@ function registerIpc(): void {
     return true
   })
 
-  // Rueda: la ventana es grande y transparente; fuera de los elementos interactivos los clics pasan a lo que hay detrás.
-  ipcMain.handle('dock:wallpaper-pick', async () => {
-    const res = await dialog.showOpenDialog(win!, {
-      title: 'Elegir imagen de fondo',
-      properties: ['openFile'],
-      filters: [{ name: 'Imágenes', extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp'] }]
-    })
-    if (res.canceled || !res.filePaths[0]) return null
-    store().settings = { ...store().settings, wallpaper: res.filePaths[0] }
-    saveStore()
-    return res.filePaths[0]
+  // Selector de archivos para el tablero (imágenes o aplicaciones). Se baja el «siempre encima» para que el diálogo no quede oculto.
+  ipcMain.handle('dock:pick', async (e, kind: 'image' | 'app') => {
+    const parent = BrowserWindow.fromWebContents(e.sender)
+    const wasTop = parent?.isAlwaysOnTop() ?? false
+    if (wasTop) parent?.setAlwaysOnTop(false)
+    try {
+      const res = await dialog.showOpenDialog({
+        title: kind === 'image' ? 'Elegir imagen' : 'Elegir aplicación',
+        properties: ['openFile'],
+        filters: kind === 'image'
+          ? [{ name: 'Imágenes', extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif'] }]
+          : [{ name: 'Aplicaciones y accesos', extensions: ['exe', 'lnk', 'url', 'bat', 'cmd'] }]
+      })
+      return res.canceled ? null : res.filePaths[0] ?? null
+    } catch { return null } finally {
+      if (wasTop) parent?.setAlwaysOnTop(true, 'floating')
+    }
   })
-  ipcMain.handle('dock:wallpaper-get', () => {
-    const p = store().settings.wallpaper
+
+  const imageCache = new Map<string, string>()
+  ipcMain.handle('dock:image-get', (_e, p: string | null) => {
     if (!p) return null
     try {
-      const mime = extname(p).toLowerCase() === '.png' ? 'image/png' : extname(p).toLowerCase() === '.webp' ? 'image/webp' : extname(p).toLowerCase() === '.bmp' ? 'image/bmp' : 'image/jpeg'
-      return `data:${mime};base64,${readFileSync(p).toString('base64')}`
+      const key = p + '|' + statSync(p).mtimeMs
+      const hit = imageCache.get(key)
+      if (hit) return hit
+      const ext = extname(p).toLowerCase()
+      const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : ext === '.bmp' ? 'image/bmp' : ext === '.gif' ? 'image/gif' : 'image/jpeg'
+      const url = `data:${mime};base64,${readFileSync(p).toString('base64')}`
+      if (imageCache.size > 12) imageCache.clear()
+      imageCache.set(key, url)
+      return url
     } catch { return null }
   })
 
-  ipcMain.handle('dock:ignore', (_e, ignore: boolean) => {
-    if (ignore) win?.setIgnoreMouseEvents(true, { forward: true })
-    else win?.setIgnoreMouseEvents(false)
+  ipcMain.handle('widgets:edit', (_e, on: boolean) => { setWidgetEditing(on); return true })
+  // Desde los ajustes de la barra: abre el editor del tablero (lo crea si aún no existe).
+  ipcMain.handle('widgets:open-editor', () => {
+    const s = store().settings
+    if (!s.widget.enabled) {
+      store().settings = { ...s, widget: { ...s.widget, enabled: true } }
+      saveStore()
+      syncWidgets()
+    }
+    const w = wwin
+    if (!w) return false
+    const send = (): void => w.webContents.send('widgets:open-editor')
+    if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send)
+    else send()
+    return true
+  })
+
+  ipcMain.handle('dock:ignore', (e, ignore: boolean) => {
+    const w = BrowserWindow.fromWebContents(e.sender)
+    if (ignore) w?.setIgnoreMouseEvents(true, { forward: true })
+    else w?.setIgnoreMouseEvents(false)
     return true
   })
 
@@ -397,6 +497,7 @@ if (!gotLock) {
 
     registerIpc()
     createWindow()
+    syncWidgets()
     // Recuerda la preferencia: si la barra de Windows estaba oculta al cerrar, se vuelve a ocultar al abrir.
     if (store().keepTaskbarHidden) setTaskbar(true)
 

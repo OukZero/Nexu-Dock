@@ -7,7 +7,7 @@ import {
 import type {
   AppEntry, AudioState, MediaState, BarStyle, BluetoothDevice, DockState, NetworkState, OpenWindowEntry, TrayAppEntry
 } from '../../../shared/types'
-import { THEMES } from '../../../shared/types'
+import { SKINS, THEMES } from '../../../shared/types'
 
 export type PanelId = 'widgets' | 'buscar' | 'claude' | 'sonido' | 'red' | 'bluetooth' | 'bandeja' | 'ajustes'
 
@@ -533,11 +533,10 @@ function ChatPanel({ slot }: { slot: HTMLElement | null }) {
 const STYLES: { id: BarStyle; label: string; hint: string }[] = [
   { id: 'barra', label: 'Barra', hint: 'Pegada al borde' },
   { id: 'flotante', label: 'Flotante', hint: 'Cápsula separada' },
-  { id: 'rueda', label: 'Rueda', hint: 'Carrusel en el borde' },
-  { id: 'escritorio', label: 'Escritorio', hint: 'Columna, widgets y dock' }
+  { id: 'rueda', label: 'Rueda', hint: 'Carrusel en el borde' }
 ]
 
-function Switch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+export function Switch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <button role="switch" aria-checked={checked} className={`switch ${checked ? 'is-on' : ''}`} onClick={() => onChange(!checked)}>
       <span />
@@ -580,12 +579,44 @@ function SettingsPanel({ state, onChanged, onEdit }: Props) {
         ))}
       </div>
 
-      {s.style === 'escritorio' && (
-        <div className="wall-row">
-          <button className="btn btn--wide" onClick={() => void window.dock.wallpaperPick().then(onChanged)}>Elegir imagen de fondo…</button>
-          {s.wallpaper && <button className="btn" onClick={() => void set({ wallpaper: null })}>Quitar</button>}
+      <Card className="list">
+        <div className="line">
+          <span>Modo widget <small className="muted">tablero fijo en el escritorio; las ventanas quedan encima</small></span>
+          <Switch checked={s.widget.enabled} onChange={(v) => void set({ widget: { ...s.widget, enabled: v } })} />
         </div>
-      )}
+        <button className="btn btn--wide" onClick={() => void window.dock.widgetsOpenEditor().then(onChanged)}>Personalizar widgets…</button>
+      </Card>
+
+      <div className="skin-grid">
+        {SKINS.map((k) => (
+          <button key={k.id} className={`skin-card ${(s.skin ?? 'clasico') === k.id ? 'is-on' : ''}`} onClick={() => void set({ skin: k.id })} title={k.hint}>
+            <span className={`skin-preview skin-preview--${k.id}`}><i /><i /><i /></span>
+            <small>{k.label}</small>
+          </button>
+        ))}
+      </div>
+
+      <Card className="list">
+        <div className="line">
+          <span>Esquinas <small className="muted">{s.radius === null ? 'del rediseño' : `${s.radius}px`}</small></span>
+          <div className="line-ctl">
+            <input className="slider slider--short" type="range" min={0} max={40} step={1} value={s.radius ?? 20} style={{ ['--pct' as string]: `${((s.radius ?? 20) / 40) * 100}%` }} onChange={(e) => void set({ radius: Number(e.target.value) })} />
+            {s.radius !== null && <button className="btn btn--tiny" onClick={() => void set({ radius: null })}>Auto</button>}
+          </div>
+        </div>
+        <div className="line">
+          <span>Opacidad del fondo <small className="muted">{s.barAlpha}%</small></span>
+          <input className="slider slider--short" type="range" min={30} max={100} step={1} value={s.barAlpha} style={{ ['--pct' as string]: `${((s.barAlpha - 30) / 70) * 100}%` }} onChange={(e) => void set({ barAlpha: Number(e.target.value) })} />
+        </div>
+        <div className="line">
+          <span>Color de acento <small className="muted">{s.accent ?? 'el del tema'}</small></span>
+          <div className="line-ctl">
+            <input className="color-input" type="color" value={s.accent ?? '#e0805c'} onChange={(e) => void set({ accent: e.target.value })} />
+            {s.accent && <button className="btn btn--tiny" onClick={() => void set({ accent: null })}>Tema</button>}
+          </div>
+        </div>
+      </Card>
+
       <button className="btn btn--primary btn--wide" onClick={onEdit}>
         <IconMove width={16} height={16} /> Editar posición y tamaño
       </button>
@@ -604,10 +635,6 @@ function SettingsPanel({ state, onChanged, onEdit }: Props) {
             style={{ ['--pct' as string]: `${((s.zoomFactor - 1.1) / 0.7) * 100}%` }}
             onChange={(e) => void set({ zoomFactor: Number(e.target.value) })}
           />
-        </div>
-        <div className="line">
-          <span>Aspecto de cristal <small className="muted">translúcido, estilo vidrio esmerilado</small></span>
-          <Switch checked={!!s.glass} onChange={(v) => void set({ glass: v })} />
         </div>
         <div className="line">
           <span>Mostrar hora</span>

@@ -2,7 +2,7 @@
 import { app } from 'electron'
 import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
-import { DEFAULT_SETTINGS, type DockSettings, type PinnedApp } from '../shared/types'
+import { DEFAULT_SETTINGS, DEFAULT_WIDGET, type DockSettings, type PinnedApp } from '../shared/types'
 
 export interface StoreData {
   pinned: PinnedApp[]
@@ -17,13 +17,32 @@ const file = (): string => join(app.getPath('userData'), 'nexu-dock.json')
 
 let data: StoreData = { pinned: [], settings: { ...DEFAULT_SETTINGS }, taskbarHidden: false, keepTaskbarHidden: false }
 
+/** Mezcla con los valores por defecto y convierte ajustes de versiones anteriores. */
+function migrate(raw: Record<string, unknown> = {}): DockSettings {
+  const old = raw as Partial<DockSettings> & { glass?: boolean; wallpaper?: string | null }
+  const s = { ...DEFAULT_SETTINGS, ...old } as DockSettings & { glass?: boolean; wallpaper?: string | null }
+  const widget = { ...DEFAULT_WIDGET, ...(old.widget ?? {}) }
+  if (!Array.isArray(widget.photos) || widget.photos.length !== 3) widget.photos = [null, null, null]
+  if (!Array.isArray(widget.links)) widget.links = []
+  // Antes existían el estilo «escritorio» y el interruptor de cristal.
+  if ((raw.style as string) === 'escritorio') {
+    s.style = 'flotante'
+    widget.enabled = true
+    if (old.wallpaper) widget.bg = old.wallpaper
+  }
+  if (old.glass && !raw.skin) s.skin = 'cristal'
+  delete s.glass
+  delete s.wallpaper
+  return { ...s, widget }
+}
+
 export function loadStore(): StoreData {
   try {
     if (existsSync(file())) {
       const raw = JSON.parse(readFileSync(file(), 'utf8')) as Partial<StoreData>
       data = {
         pinned: Array.isArray(raw.pinned) ? raw.pinned : [],
-        settings: { ...DEFAULT_SETTINGS, ...(raw.settings ?? {}) },
+        settings: migrate(raw.settings as Record<string, unknown> | undefined),
         taskbarHidden: raw.taskbarHidden === true,
         keepTaskbarHidden: raw.keepTaskbarHidden === true
       }
