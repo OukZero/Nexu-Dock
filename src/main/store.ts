@@ -24,6 +24,9 @@ function migrate(raw: Record<string, unknown> = {}): DockSettings {
   const widget = { ...DEFAULT_WIDGET, ...(old.widget ?? {}) }
   if (!Array.isArray(widget.photos) || widget.photos.length !== 3) widget.photos = [null, null, null]
   if (!Array.isArray(widget.links)) widget.links = []
+  if (!Array.isArray(widget.extras)) widget.extras = []
+  if (!Array.isArray(s.customThemes)) s.customThemes = []
+  if (typeof s.customCss !== 'string') s.customCss = ''
   // Antes existían el estilo «escritorio» y el interruptor de cristal.
   if ((raw.style as string) === 'escritorio') {
     s.style = 'flotante'

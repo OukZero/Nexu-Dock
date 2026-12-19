@@ -3,6 +3,7 @@ import { app, BrowserWindow, dialog, globalShortcut, ipcMain, screen, shell } fr
 import { basename, extname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
+import { cpus, freemem, totalmem } from 'node:os'
 import { listApps, iconFor } from './apps'
 import { loadStore, saveStore, store } from './store'
 import { runPs } from './ps'
@@ -426,6 +427,40 @@ function registerIpc(): void {
       imageCache.set(key, url)
       return url
     } catch { return null }
+  })
+
+  // Widgets extra: uso de CPU/RAM y clima (Open-Meteo, sin clave).
+  let lastCpu = cpus().map((c) => ({ ...c.times }))
+  ipcMain.handle('dock:sysinfo', () => {
+    const now = cpus().map((c) => ({ ...c.times }))
+    let idle = 0, total = 0
+    now.forEach((t, i) => {
+      const p = lastCpu[i]
+      if (!p) return
+      const d = (Object.keys(t) as (keyof typeof t)[]).reduce((a, k) => a + (t[k] - p[k]), 0)
+      total += d
+      idle += t.idle - p.idle
+    })
+    lastCpu = now
+    return { cpu: total > 0 ? Math.round((1 - idle / total) * 100) : 0, memUsed: totalmem() - freemem(), memTotal: totalmem() }
+  })
+  ipcMain.handle('dock:weather', async (_e, city: string) => {
+    try {
+      const q = String(city || '').trim().slice(0, 80)
+      if (!q) return null
+      const g = (await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=es&name=${encodeURIComponent(q)}`)).json()) as { results?: { name: string; latitude: number; longitude: number }[] }
+      const r = g.results?.[0]
+      if (!r) return null
+      const w = (await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${r.latitude}&longitude=${r.longitude}&current=temperature_2m,weather_code,wind_speed_10m`)).json()) as { current?: { temperature_2m: number; weather_code: number; wind_speed_10m: number } }
+      if (!w.current) return null
+      return { city: r.name, temp: Math.round(w.current.temperature_2m), code: w.current.weather_code, wind: Math.round(w.current.wind_speed_10m) }
+    } catch { return null }
+  })
+  // Escribir en el tablero (notas, tareas) necesita foco: se concede solo mientras dura el campo de texto.
+  ipcMain.handle('widgets:typing', (_e, on: boolean) => {
+    if (!wwin || widgetEditing) return true
+    if (on) { wwin.setFocusable(true); wwin.focus() } else { wwin.setFocusable(false); sendToBottom(wwin) }
+    return true
   })
 
   ipcMain.handle('widgets:edit', (_e, on: boolean) => { setWidgetEditing(on); return true })

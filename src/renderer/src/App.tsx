@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { autoBarWidth, type DockSettings, type DockState } from '../../shared/types'
 import { warmUp } from './cache'
-import { appearanceVars } from './appearance'
+import { appearanceVars, applyTheme } from './appearance'
 import { Dock } from './components/Dock'
 import { Wheel } from './components/Wheel'
 import { EditToolbar } from './components/EditToolbar'
@@ -45,8 +45,8 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [editing])
 
-  const theme = state?.settings.theme
-  useEffect(() => { document.documentElement.dataset.theme = theme ?? 'terracota' }, [theme])
+  const cfg = state?.settings
+  useEffect(() => { if (cfg) applyTheme(cfg) }, [cfg?.theme, cfg?.customThemes, cfg?.customCss]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // El proceso principal detecta dónde se soltó la barra (pantalla y borde) y avisa para releer la configuración.
   useEffect(() => window.dock.onSettingsChanged(() => void refresh()), [refresh])

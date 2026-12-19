@@ -1,6 +1,6 @@
 // Puente seguro entre el renderer y el proceso principal: window.dock
 import { contextBridge, ipcRenderer } from 'electron'
-import type { MediaState, AppEntry, AudioState, BluetoothDevice, DisplayInfo, DockSettings, DockState, NetworkState, OpenWindowEntry, PinnedApp, TrayAppEntry } from '../shared/types'
+import type { MediaState, AppEntry, AudioState, BluetoothDevice, DisplayInfo, DockSettings, DockState, NetworkState, OpenWindowEntry, PinnedApp, SystemInfo, TrayAppEntry, WeatherInfo } from '../shared/types'
 
 const dock = {
   state: (): Promise<DockState> => ipcRenderer.invoke('dock:state'),
@@ -16,6 +16,9 @@ const dock = {
   media: (action: 'get' | 'playpause' | 'next' | 'prev'): Promise<MediaState> => ipcRenderer.invoke('dock:media', action),
   pick: (kind: 'image' | 'app'): Promise<string | null> => ipcRenderer.invoke('dock:pick', kind),
   imageGet: (path: string | null): Promise<string | null> => ipcRenderer.invoke('dock:image-get', path),
+  sysinfo: (): Promise<SystemInfo> => ipcRenderer.invoke('dock:sysinfo'),
+  weather: (city: string): Promise<WeatherInfo | null> => ipcRenderer.invoke('dock:weather', city),
+  widgetsTyping: (on: boolean): Promise<boolean> => ipcRenderer.invoke('widgets:typing', on),
   widgetsEdit: (on: boolean): Promise<boolean> => ipcRenderer.invoke('widgets:edit', on),
   widgetsOpenEditor: (): Promise<boolean> => ipcRenderer.invoke('widgets:open-editor'),
   onOpenEditor: (cb: () => void): (() => void) => {

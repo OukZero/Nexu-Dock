@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import { ThemeStudio } from './ThemeStudio'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { useCached } from '../cache'
 import {
@@ -578,6 +579,8 @@ function SettingsPanel({ state, onChanged, onEdit }: Props) {
           </button>
         ))}
       </div>
+
+      <ThemeStudio s={s} set={(p) => void set(p)} />
 
       <Card className="list">
         <div className="line">

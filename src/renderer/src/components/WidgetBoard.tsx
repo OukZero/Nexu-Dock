@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode, type WheelEvent as RWheelEvent } from 'react'
-import { DEFAULT_WIDGET, type DockSettings, type DockState, type MediaState, type QuickLink, type WidgetConfig } from '../../../shared/types'
-import { appearanceVars } from '../appearance'
+import { DEFAULT_WIDGET, EXTRA_TYPES, type DockSettings, type DockState, type MediaState, type QuickLink, type WidgetConfig } from '../../../shared/types'
+import { appearanceVars, applyTheme } from '../appearance'
 import { IconGear, IconPause, IconPlay, IconSkip, IconVolume } from './Icons'
 import { Switch } from './Panels'
+import { ExtraCard } from './ExtraWidgets'
 
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const DAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
@@ -116,6 +117,7 @@ export function WidgetBoard() {
   const [editing, setEditing] = useState(false)
   const now = useNow()
   const boardRef = useRef<HTMLElement | null>(null)
+  const stageRef = useRef<HTMLDivElement | null>(null)
   const drag = useRef<{ x: number; y: number; cx: number; cy: number } | null>(null)
 
   const refresh = useCallback(() => { void window.dock.state().then(setState) }, [])
@@ -128,7 +130,7 @@ export function WidgetBoard() {
   const w: WidgetConfig = s?.widget ?? DEFAULT_WIDGET
   const bg = useImage(w.bg)
   const char = useImage(w.char)
-  useEffect(() => { document.documentElement.dataset.theme = s?.theme ?? 'terracota' }, [s?.theme])
+  useEffect(() => { if (s) applyTheme(s) }, [s?.theme, s?.customThemes, s?.customCss]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const setWidget = useCallback((partial: Partial<WidgetConfig>) => {
     setState((st) => {
@@ -146,7 +148,7 @@ export function WidgetBoard() {
     const set = (v: boolean): void => { if (v !== ignoring) { ignoring = v; void window.dock.setIgnoreMouse(v) } }
     if (solid) { set(false); return }
     set(true)
-    const onMouse = (e: MouseEvent): void => set(!(e.target as Element | null)?.closest?.('.wb-board, .wb-pill, .wb-char-img'))
+    const onMouse = (e: MouseEvent): void => set(!(e.target as Element | null)?.closest?.('.wb-board, .wb-pill, .wb-char-img, .wb-extra'))
     document.addEventListener('mousemove', onMouse)
     return () => { document.removeEventListener('mousemove', onMouse); void window.dock.setIgnoreMouse(false) }
   }, [solid])
@@ -203,7 +205,7 @@ export function WidgetBoard() {
         </nav>
       )}
 
-      <div className="wb-stage">
+      <div className="wb-stage" ref={stageRef}>
         <section className="wb-board" ref={boardRef} style={{ width: `${w.boardW}%`, height: `${w.boardH}%` }}>
           <div className="wb-glass" />
 
@@ -243,6 +245,9 @@ export function WidgetBoard() {
             {w.showMusic && <Music />}
           </div>
         </section>
+        {w.extras.map((x) => (
+          <ExtraCard key={x.id} x={x} editing={editing} stageRef={stageRef} onChange={(p) => setWidget({ extras: w.extras.map((e) => (e.id === x.id ? { ...e, ...p } : e)) })} onRemove={() => setWidget({ extras: w.extras.filter((e) => e.id !== x.id) })} />
+        ))}
       </div>
 
       {editing && <Editor state={state} w={w} set={setWidget} onClose={() => setEditing(false)} onDisable={() => { setWidget({ enabled: false }) }} />}
@@ -337,6 +342,14 @@ function Editor({ w, set, onClose, onDisable }: { state: DockState; w: WidgetCon
       {toggle('showPhotos', 'Fotos')}
       {toggle('showMusic', 'Música')}
       {toggle('showLinks', 'Columna de accesos')}
+
+      <h4>Widgets extra</h4>
+      <p className="muted wb-tip">Se colocan sobre el tablero: arrástralos desde su barra superior.</p>
+      <div className="wall-row wrap">
+        {EXTRA_TYPES.map((e) => (
+          <button key={e.type} className="btn" onClick={() => set({ extras: [...w.extras, { id: crypto.randomUUID(), type: e.type, x: 50, y: 50, ...(e.type === 'weather' ? { city: 'Madrid' } : {}) }] })}>+ {e.label}</button>
+        ))}
+      </div>
 
       <h4>Accesos rápidos</h4>
       {w.links.map((l) => (

@@ -35,7 +35,8 @@ export interface DockSettings {
   /** Estilo rueda: lado de la pantalla donde queda anclada. */
   side: 'left' | 'right'
   /** Tema de colores. */
-  theme: ThemeId
+  /** Id de un tema incorporado o de uno propio (`customThemes`). */
+  theme: string
   /** Pantalla donde vive la barra (id de Electron); null = la principal. */
   displayId: number | null
   /** Barras flotante/clásica: borde de la pantalla donde se ancla; los paneles se abren hacia el lado contrario. */
@@ -52,7 +53,45 @@ export interface DockSettings {
   accent: string | null
   /** Modo widget: tablero fijo en el escritorio, por debajo de las ventanas, hasta que se desactive. */
   widget: WidgetConfig
+  /** Temas de colores creados por el usuario. */
+  customThemes: CustomTheme[]
+  /** CSS libre que se aplica a la barra y al tablero. */
+  customCss: string
 }
+
+export interface CustomTheme {
+  id: string
+  name: string
+  dark: boolean
+  surface: string
+  bar: string
+  text: string
+  accent: string
+}
+
+export type ExtraType = 'notes' | 'tasks' | 'system' | 'timer' | 'weather'
+
+export interface ExtraWidget {
+  id: string
+  type: ExtraType
+  /** Centro del widget como % del área del tablero. */
+  x: number
+  y: number
+  text?: string
+  tasks?: { id: string; text: string; done: boolean }[]
+  city?: string
+}
+
+export const EXTRA_TYPES: { type: ExtraType; label: string }[] = [
+  { type: 'notes', label: 'Notas' },
+  { type: 'tasks', label: 'Tareas' },
+  { type: 'system', label: 'Sistema' },
+  { type: 'timer', label: 'Temporizador' },
+  { type: 'weather', label: 'Clima' }
+]
+
+export interface SystemInfo { cpu: number; memUsed: number; memTotal: number }
+export interface WeatherInfo { city: string; temp: number; code: number; wind: number }
 
 export interface QuickLink {
   id: string
@@ -91,6 +130,8 @@ export interface WidgetConfig {
   showLinks: boolean
   showGreeting: boolean
   links: QuickLink[]
+  /** Widgets adicionales colocables libremente sobre el tablero. */
+  extras: ExtraWidget[]
 }
 
 export interface DisplayInfo {
@@ -202,7 +243,8 @@ export const DEFAULT_WIDGET: WidgetConfig = {
   showPhotos: true,
   showLinks: true,
   showGreeting: true,
-  links: []
+  links: [],
+  extras: []
 }
 
 export const DEFAULT_SETTINGS: DockSettings = {
@@ -222,7 +264,9 @@ export const DEFAULT_SETTINGS: DockSettings = {
   radius: null,
   barAlpha: 100,
   accent: null,
-  widget: DEFAULT_WIDGET
+  widget: DEFAULT_WIDGET,
+  customThemes: [],
+  customCss: ''
 }
 
 export const ICON_SIZE_RANGE = { min: 32, max: 72 }
