@@ -10,7 +10,7 @@ import { runPs } from './ps'
 import { abortChat, resetChat, streamChat } from './chat'
 import { setWindowsTaskbarVisible } from './taskbar'
 import { releaseAppBar, reservation, reserveAppBar } from './appbar'
-import { sendToBottom } from './zorder'
+import { sendToBottom, bringToTop, foregroundWindow, hwndOf } from './zorder'
 import { BAR_WIDTH_MIN, autoBarWidth } from '../shared/types'
 import type { MediaState, AudioState, DisplayInfo, BluetoothDevice, DockSettings, DockState, NetworkState, OpenWindowEntry, PinnedApp, TrayAppEntry } from '../shared/types'
 
@@ -122,6 +122,8 @@ function applyLayout(): void {
   win.setBounds(layoutFor(s, panelOpen, editing))
   syncAppBar()
   syncWidgets()
+  syncSink()
+  syncAutostart()
 }
 
 function rendererLoad(w: BrowserWindow, hash?: string): void {
@@ -154,6 +156,47 @@ function createWidgetWindow(): void {
   wwin.on('closed', () => { wwin = null; widgetEditing = false })
   // Windows puede subirla al mostrar el escritorio o cambiar de ventana: se vuelve a dejar al fondo.
   if (!bottomTimer) bottomTimer = setInterval(() => { if (wwin && !widgetEditing) sendToBottom(wwin) }, 1500)
+}
+
+// ---------- Barra al fondo ----------
+
+let sinkTimer: NodeJS.Timeout | null = null
+let sunk = false
+
+/** Si otra ventana tapa la barra, esta se va al fondo; al acercar el mouse a su zona vuelve al frente. */
+function syncSink(): void {
+  const on = store().settings.sinkBehind && store().settings.style !== 'rueda'
+  if (!on) {
+    if (sinkTimer) { clearInterval(sinkTimer); sinkTimer = null }
+    if (sunk && win) { sunk = false; bringToTop(win) }
+    return
+  }
+  if (sinkTimer) return
+  sinkTimer = setInterval(() => {
+    if (!win || !win.isVisible()) return
+    if (panelOpen || editing) { if (sunk) { sunk = false; bringToTop(win) } return }
+    const b = win.getBounds()
+    const barH = barHeight(store().settings)
+    const bar = store().settings.edge === 'top'
+      ? { x: b.x, y: b.y, width: b.width, height: barH }
+      : { x: b.x, y: b.y + b.height - barH, width: b.width, height: barH }
+    const p = screen.getCursorScreenPoint()
+    const hover = p.x >= bar.x && p.x <= bar.x + bar.width && p.y >= bar.y - 6 && p.y <= bar.y + bar.height + 6
+    let covered = false
+    const fg = foregroundWindow()
+    if (fg && fg.hwnd !== hwndOf(win) && !(wwin && fg.hwnd === hwndOf(wwin)) && !['Progman', 'WorkerW', 'Shell_TrayWnd'].includes(fg.cls)) {
+      const r = screen.screenToDipRect(null, { x: fg.rect.left, y: fg.rect.top, width: fg.rect.right - fg.rect.left, height: fg.rect.bottom - fg.rect.top })
+      covered = r.x < bar.x + bar.width && r.x + r.width > bar.x && r.y < bar.y + bar.height && r.y + r.height > bar.y
+    }
+    if (covered && !hover && !sunk) { sunk = true; win.setAlwaysOnTop(false); sendToBottom(win) }
+    else if ((!covered || hover) && sunk) { sunk = false; bringToTop(win) }
+  }, 350)
+}
+
+/** Inicio con el sistema (solo en la versión instalada/empaquetada). */
+function syncAutostart(): void {
+  if (!app.isPackaged) return
+  try { app.setLoginItemSettings({ openAtLogin: store().settings.startWithSystem, path: process.execPath }) } catch { /* ignorar */ }
 }
 
 /** Crea, mueve o cierra el tablero según la configuración. */

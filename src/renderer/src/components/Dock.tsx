@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
-import type { DockState, PinnedApp } from '../../../shared/types'
+import type { DockState, OpenWindowEntry, PinnedApp } from '../../../shared/types'
 import type { PanelId } from './Panels'
 import { AppIcon, IconBluetooth, IconChevronUp, IconGear, IconSearch, IconSpark, IconTaskbar, IconVolume, IconWifi, IconWidgets } from './Icons'
 
@@ -22,11 +22,44 @@ const STATUS_BUTTONS: { id: PanelId; icon: ReactNode; label: string }[] = [
   { id: 'ajustes', icon: <IconGear />, label: 'Ajustes' }
 ]
 
+const IGNORED = new Set(['electron', 'nexu dock', 'nexu-dock', 'textinputhost', 'systemsettings', 'searchhost', 'startmenuexperiencehost', 'shellexperiencehost', 'lockapp'])
+const stem = (p: string): string => (p.split(/[\\/]/).pop() ?? '').replace(/\.[^.]+$/, '').toLowerCase()
+
 export function Dock({ state, activePanel, onPanel, onChanged, bare }: Props) {
   const { settings, pinned } = state
   const itemRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
   const [now, setNow] = useState(() => new Date())
   const [dragId, setDragId] = useState<string | null>(null)
+  const [open, setOpen] = useState<OpenWindowEntry[]>([])
+
+  // Ventanas abiertas: se consultan cada pocos segundos (es una consulta pesada).
+  useEffect(() => {
+    if (!settings.showOpen) { setOpen([]); return }
+    let alive = true
+    const load = (): void => { void window.dock.windows().then((w) => { if (alive) setOpen(w.filter((x) => !IGNORED.has(x.name.toLowerCase()))) }) }
+    load()
+    const t = setInterval(load, 4000)
+    return () => { alive = false; clearInterval(t) }
+  }, [settings.showOpen])
+
+  // Qué ventana corresponde a cada app anclada, y cuáles ventanas no están ancladas.
+  const { runningOf, extra } = useMemo(() => {
+    const used = new Set<number>()
+    const runningOf = new Map<string, OpenWindowEntry>()
+    for (const p of pinned) {
+      const key = stem(p.path)
+      const w = open.find((o) => !used.has(o.pid) && ((o.path && o.path.toLowerCase() === p.path.toLowerCase()) || o.name.toLowerCase() === key || o.name.toLowerCase() === p.name.toLowerCase()))
+      if (w) { runningOf.set(p.id, w); used.add(w.pid) }
+    }
+    const names = new Set<string>()
+    const pinnedKeys = new Set(pinned.map((p) => stem(p.path)))
+    const extra = open.filter((o) => {
+      if (used.has(o.pid) || pinnedKeys.has(o.name.toLowerCase()) || names.has(o.name.toLowerCase())) return false
+      names.add(o.name.toLowerCase())
+      return true
+    })
+    return { runningOf, extra }
+  }, [open, pinned])
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 15_000)
@@ -53,6 +86,8 @@ export function Dock({ state, activePanel, onPanel, onChanged, bare }: Props) {
   }
 
   const launch = async (p: PinnedApp) => {
+    const w = runningOf.get(p.id)
+    if (w) { void window.dock.focus(w.pid); return }
     const res = await window.dock.launch(p.path)
     if (res !== true) alert(`No se pudo abrir ${p.name}:\n${res}`)
   }
@@ -98,7 +133,7 @@ export function Dock({ state, activePanel, onPanel, onChanged, bare }: Props) {
               if (el) itemRefs.current.set(p.id, el)
               else itemRefs.current.delete(p.id)
             }}
-            className={`app-item ${dragId === p.id ? 'is-dragging' : ''}`}
+            className={`app-item ${dragId === p.id ? 'is-dragging' : ''} ${runningOf.has(p.id) ? 'is-running' : ''}`}
             title={p.name}
             draggable
             onDragStart={() => setDragId(p.id)}
@@ -109,6 +144,21 @@ export function Dock({ state, activePanel, onPanel, onChanged, bare }: Props) {
             onContextMenu={(e) => { e.preventDefault(); void remove(p) }}
           >
             <AppIcon path={p.path} name={p.name} />
+          </button>
+        ))}
+        {extra.length > 0 && <span className="items-sep" />}
+        {extra.map((w) => (
+          <button
+            key={'w' + w.pid}
+            ref={(el) => {
+              if (el) itemRefs.current.set('w' + w.pid, el)
+              else itemRefs.current.delete('w' + w.pid)
+            }}
+            className="app-item is-running is-open"
+            title={w.title || w.name}
+            onClick={() => void window.dock.focus(w.pid)}
+          >
+            {w.path ? <AppIcon path={w.path} name={w.name} /> : <span className="initials">{w.name.slice(0, 2)}</span>}
           </button>
         ))}
       </div>

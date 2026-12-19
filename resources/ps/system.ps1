@@ -80,12 +80,19 @@ switch ($Action) {
   }
   'windows' {
     $result = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -and $_.MainWindowHandle -ne 0 } |
-      ForEach-Object { [pscustomobject]@{ pid = $_.Id; name = $_.ProcessName; title = $_.MainWindowTitle } }
+      ForEach-Object { $p = $null; try { $p = $_.Path } catch {}; [pscustomobject]@{ pid = $_.Id; name = $_.ProcessName; title = $_.MainWindowTitle; path = $p } }
     ConvertTo-Json -InputObject @($result) -Depth 3 -Compress
   }
   'focus' {
-    $shell = New-Object -ComObject WScript.Shell
-    $ok = $shell.AppActivate($Value)
+    Add-Type -Namespace NexuWin -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);'
+    $proc = Get-Process -Id ([int]$Value) -ErrorAction SilentlyContinue
+    $ok = $false
+    if ($proc -and $proc.MainWindowHandle -ne 0) {
+      if ([NexuWin.U]::IsIconic($proc.MainWindowHandle)) { [void][NexuWin.U]::ShowWindow($proc.MainWindowHandle, 9) }
+      $shell = New-Object -ComObject WScript.Shell
+      [void]$shell.AppActivate([int]$Value)
+      $ok = [NexuWin.U]::SetForegroundWindow($proc.MainWindowHandle)
+    }
     ConvertTo-Json -InputObject ([pscustomobject]@{ ok = [bool]$ok }) -Compress
   }
   default { throw "Accion no valida: $Action" }

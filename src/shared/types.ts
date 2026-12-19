@@ -57,7 +57,34 @@ export interface DockSettings {
   customThemes: CustomTheme[]
   /** CSS libre que se aplica a la barra y al tablero. */
   customCss: string
+  /** Efectos visuales de la barra. */
+  fx: BarFx
+  /** Muestra en la barra las ventanas abiertas (con indicador en las ancladas). */
+  showOpen: boolean
+  /** La barra se va al fondo cuando otra ventana la tapa y vuelve al acercar el mouse. */
+  sinkBehind: boolean
+  /** Inicia Nexu Dock al iniciar sesión en Windows. */
+  startWithSystem: boolean
 }
+
+export interface BarFx {
+  /** Resplandor del color de acento alrededor de la barra. */
+  glow: boolean
+  /** Borde animado con degradado giratorio. */
+  border: boolean
+  /** Destello que recorre la barra. */
+  shine: boolean
+  /** Flotación suave. */
+  float: boolean
+  /** Brillo bajo el icono al pasar el mouse. */
+  iconGlow: boolean
+  /** Rebote al abrir una app. */
+  bounce: boolean
+  /** Desenfoque del fondo en px (0 = ninguno). */
+  blur: number
+}
+
+export const DEFAULT_FX: BarFx = { glow: false, border: false, shine: false, float: false, iconGlow: false, bounce: true, blur: 0 }
 
 export interface CustomTheme {
   id: string
@@ -187,6 +214,8 @@ export interface OpenWindowEntry {
   pid: number
   name: string
   title: string
+  /** Ruta del ejecutable, si se pudo leer. */
+  path?: string
 }
 
 export interface AudioState {
@@ -303,7 +332,11 @@ export const DEFAULT_SETTINGS: DockSettings = {
   accent: null,
   widget: DEFAULT_WIDGET,
   customThemes: [],
-  customCss: ''
+  customCss: '',
+  fx: DEFAULT_FX,
+  showOpen: true,
+  sinkBehind: false,
+  startWithSystem: false
 }
 
 export const ICON_SIZE_RANGE = { min: 32, max: 72 }

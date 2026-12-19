@@ -62,13 +62,15 @@ export default function App() {
   }
 
   const s = state.settings
+  const fx = s.fx
   const vars = {
     ['--icon' as string]: `${s.iconSize}px`,
     ['--bar-h' as string]: `${s.iconSize + (s.style === 'barra' ? 18 : 26)}px`,
     ['--bar-w' as string]: s.style === 'barra' ? '100%' : `${Math.min(state.area.width, s.barWidth || autoBarWidth(state.area.width))}px`,
-    ...appearanceVars(s)
+    ...appearanceVars(s),
+    ['--bar-blur' as string]: `${fx.blur}px`
   } as CSSProperties
-  const look = `skin-${s.skin} ${s.skin === 'cristal' ? 'is-glass' : ''}`
+  const look = `skin-${s.skin} ${s.skin === 'cristal' ? 'is-glass' : ''} ${(['glow', 'border', 'shine', 'float', 'iconGlow', 'bounce'] as const).filter((k) => fx[k]).map((k) => 'fx-' + k).join(' ')}`
 
   const toolbar = editing && (
     <EditToolbar

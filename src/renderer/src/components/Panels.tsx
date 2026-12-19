@@ -620,6 +620,42 @@ function SettingsPanel({ state, onChanged, onEdit }: Props) {
         </div>
       </Card>
 
+      <Card className="list">
+        <div className="line"><span><strong>Efectos de la barra</strong></span></div>
+        {([
+          ['glow', 'Resplandor', 'luz del color de acento alrededor'],
+          ['border', 'Borde animado', 'degradado que gira'],
+          ['shine', 'Destello', 'brillo que recorre la barra'],
+          ['float', 'Flotación', 'movimiento suave arriba y abajo'],
+          ['iconGlow', 'Brillo en los iconos', 'al pasar el mouse'],
+          ['bounce', 'Rebote al abrir', 'el icono salta al pulsarlo']
+        ] as const).map(([k, label, hint]) => (
+          <div className="line" key={k}>
+            <span>{label} <small className="muted">{hint}</small></span>
+            <Switch checked={s.fx[k]} onChange={(v) => void set({ fx: { ...s.fx, [k]: v } })} />
+          </div>
+        ))}
+        <div className="line">
+          <span>Desenfoque del fondo <small className="muted">{s.fx.blur === 0 ? 'ninguno' : `${s.fx.blur}px`}</small></span>
+          <input className="slider slider--short" type="range" min={0} max={30} step={1} value={s.fx.blur} style={{ ['--pct' as string]: `${(s.fx.blur / 30) * 100}%` }} onChange={(e) => void set({ fx: { ...s.fx, blur: Number(e.target.value) } })} />
+        </div>
+      </Card>
+
+      <Card className="list">
+        <div className="line">
+          <span>Mostrar ventanas abiertas <small className="muted">en la barra, con un punto en las ancladas</small></span>
+          <Switch checked={s.showOpen} onChange={(v) => void set({ showOpen: v })} />
+        </div>
+        <div className="line">
+          <span>Ir al fondo si una ventana la tapa <small className="muted">vuelve al acercar el mouse a la barra</small></span>
+          <Switch checked={s.sinkBehind} onChange={(v) => void set({ sinkBehind: v })} />
+        </div>
+        <div className="line">
+          <span>Iniciar con Windows <small className="muted">se abre al iniciar sesión (versión instalada)</small></span>
+          <Switch checked={s.startWithSystem} onChange={(v) => void set({ startWithSystem: v })} />
+        </div>
+      </Card>
+
       <button className="btn btn--primary btn--wide" onClick={onEdit}>
         <IconMove width={16} height={16} /> Editar posición y tamaño
       </button>
