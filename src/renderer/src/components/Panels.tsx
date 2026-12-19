@@ -2,14 +2,14 @@ import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { useCached } from '../cache'
 import {
-  AppIcon, IconApp, IconBluetooth, IconClose, IconEthernet, IconMove, IconPin, IconPlus, IconSearch, IconSpark, IconVolume, IconWifi
+  AppIcon, IconApp, IconBluetooth, IconClose, IconEthernet, IconMove, IconPause, IconPin, IconPlay, IconPlus, IconSearch, IconSkip, IconWidgets, IconSpark, IconVolume, IconWifi
 } from './Icons'
 import type {
-  AppEntry, AudioState, BarStyle, BluetoothDevice, DockState, NetworkState, OpenWindowEntry, TrayAppEntry
+  AppEntry, AudioState, MediaState, BarStyle, BluetoothDevice, DockState, NetworkState, OpenWindowEntry, TrayAppEntry
 } from '../../../shared/types'
 import { THEMES } from '../../../shared/types'
 
-export type PanelId = 'buscar' | 'claude' | 'sonido' | 'red' | 'bluetooth' | 'bandeja' | 'ajustes'
+export type PanelId = 'widgets' | 'buscar' | 'claude' | 'sonido' | 'red' | 'bluetooth' | 'bandeja' | 'ajustes'
 
 interface Props {
   id: PanelId
@@ -21,6 +21,7 @@ interface Props {
 }
 
 const TITLES: Record<PanelId, string> = {
+  widgets: 'Widgets',
   buscar: 'Buscar',
   claude: 'Claude',
   sonido: 'Sonido',
@@ -31,6 +32,7 @@ const TITLES: Record<PanelId, string> = {
 }
 
 const GLYPHS: Record<PanelId, ReactNode> = {
+  widgets: <IconWidgets width={15} height={15} />,
   buscar: <IconSearch width={15} height={15} />,
   claude: <IconSpark width={15} height={15} />,
   sonido: <IconVolume width={15} height={15} />,
@@ -55,6 +57,7 @@ export function Panel(props: Props) {
         </header>
       )}
       <div className="panel-body">
+        {props.id === 'widgets' && <WidgetsPanel />}
         {props.id === 'buscar' && <SearchPanel {...props} />}
         {props.id === 'claude' && <ChatPanel slot={slot} />}
         {props.id === 'sonido' && <SoundPanel />}
@@ -64,6 +67,66 @@ export function Panel(props: Props) {
         {props.id === 'ajustes' && <SettingsPanel {...props} />}
       </div>
     </section>
+  )
+}
+
+// ---------- Widgets ----------
+
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const DAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
+
+function WidgetsPanel() {
+  const [now, setNow] = useState(() => new Date())
+  const [media, setMedia] = useState<MediaState | null>(null)
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  useEffect(() => {
+    let alive = true
+    const load = () => void window.dock.media('get').then((m) => alive && setMedia(m))
+    load()
+    const t = setInterval(load, 4000)
+    return () => { alive = false; clearInterval(t) }
+  }, [])
+  const act = (a: 'playpause' | 'next' | 'prev') => void window.dock.media(a).then(setMedia)
+
+  const y = now.getFullYear()
+  const m = now.getMonth()
+  const lead = (new Date(y, m, 1).getDay() + 6) % 7 // lunes = 0
+  const total = new Date(y, m + 1, 0).getDate()
+  const cells: (number | null)[] = [...Array(lead).fill(null), ...Array.from({ length: total }, (_, i) => i + 1)]
+  const hh = String(now.getHours()).padStart(2, '0')
+  const mm = String(now.getMinutes()).padStart(2, '0')
+
+  return (
+    <div className="widgets">
+      <div className="w-card w-clock">
+        <div className="w-time">{hh}<span>:</span>{mm}</div>
+        <div className="w-date">{DAYS[(now.getDay() + 6) % 7]}, {now.getDate()} de {MONTHS[m]}</div>
+      </div>
+      <div className="w-card w-cal">
+        <div className="w-cal-title">{MONTHS[m]} {y}</div>
+        <div className="w-cal-grid">
+          {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d, i) => <b key={i}>{d}</b>)}
+          {cells.map((d, i) => <span key={i} className={d === now.getDate() ? 'is-today' : ''}>{d ?? ''}</span>)}
+        </div>
+      </div>
+      <div className="w-card w-media">
+        <div className="w-media-art"><IconVolume width={22} height={22} /></div>
+        <div className="w-media-info">
+          <strong>{media?.available ? media.title || 'Sin título' : 'Nada en reproducción'}</strong>
+          <small>{media?.available ? media.artist : 'Reproduce música o un vídeo'}</small>
+        </div>
+        <div className="w-media-ctl">
+          <button className="round-btn" disabled={!media?.available} onClick={() => act('prev')} title="Anterior"><IconSkip back width={16} height={16} /></button>
+          <button className="round-btn round-btn--big" disabled={!media?.available} onClick={() => act('playpause')} title="Reproducir / pausar">
+            {media?.playing ? <IconPause width={18} height={18} /> : <IconPlay width={18} height={18} />}
+          </button>
+          <button className="round-btn" disabled={!media?.available} onClick={() => act('next')} title="Siguiente"><IconSkip width={16} height={16} /></button>
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -534,6 +597,10 @@ function SettingsPanel({ state, onChanged, onEdit }: Props) {
             style={{ ['--pct' as string]: `${((s.zoomFactor - 1.1) / 0.7) * 100}%` }}
             onChange={(e) => void set({ zoomFactor: Number(e.target.value) })}
           />
+        </div>
+        <div className="line">
+          <span>Aspecto de cristal <small className="muted">translúcido, estilo vidrio esmerilado</small></span>
+          <Switch checked={!!s.glass} onChange={(v) => void set({ glass: v })} />
         </div>
         <div className="line">
           <span>Mostrar hora</span>

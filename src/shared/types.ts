@@ -37,6 +37,8 @@ export interface DockSettings {
   edge: 'bottom' | 'top'
   /** Estilo rueda: altura del centro sobre el área de trabajo, en % (0-100). */
   wheelY: number
+  /** Aspecto de cristal esmerilado (translúcido). */
+  glass: boolean
 }
 
 export interface DisplayInfo {
@@ -63,6 +65,13 @@ export interface OpenWindowEntry {
 export interface AudioState {
   volume: number // 0-100
   muted: boolean
+}
+
+export interface MediaState {
+  available: boolean
+  title: string
+  artist: string
+  playing: boolean
 }
 
 export interface NetworkState {
@@ -116,7 +125,8 @@ export const DEFAULT_SETTINGS: DockSettings = {
   wheelY: 50,
   theme: 'terracota',
   displayId: null,
-  edge: 'bottom'
+  edge: 'bottom',
+  glass: false
 }
 
 export const ICON_SIZE_RANGE = { min: 32, max: 72 }

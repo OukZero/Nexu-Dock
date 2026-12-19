@@ -9,7 +9,7 @@ import { abortChat, resetChat, streamChat } from './chat'
 import { setWindowsTaskbarVisible } from './taskbar'
 import { releaseAppBar, reservation, reserveAppBar } from './appbar'
 import { BAR_WIDTH_MIN, autoBarWidth } from '../shared/types'
-import type { AudioState, DisplayInfo, BluetoothDevice, DockSettings, DockState, NetworkState, OpenWindowEntry, PinnedApp, TrayAppEntry } from '../shared/types'
+import type { MediaState, AudioState, DisplayInfo, BluetoothDevice, DockSettings, DockState, NetworkState, OpenWindowEntry, PinnedApp, TrayAppEntry } from '../shared/types'
 
 const HEADROOM = 12            // espacio sobre la barra para el efecto de crecer
 const PANEL_AREA = 440         // panel 430 + separación
@@ -287,6 +287,9 @@ function registerIpc(): void {
     runPs<{ ok: boolean }>('system.ps1', ['-Action', 'focus', '-Value', String(pid)]).then((r) => r.ok)
   )
 
+  ipcMain.handle('dock:media', (_e, action: 'get' | 'playpause' | 'next' | 'prev') =>
+    runPs<MediaState>('media.ps1', ['-Action', action]).catch(() => ({ available: false, title: '', artist: '', playing: false }))
+  )
   ipcMain.handle('dock:audio-get', () => runPs<AudioState>('audio.ps1', ['-Action', 'get']))
   ipcMain.handle('dock:audio-set', (_e, v: number) =>
     runPs<AudioState>('audio.ps1', ['-Action', 'set', '-Value', String(Math.round(v))])

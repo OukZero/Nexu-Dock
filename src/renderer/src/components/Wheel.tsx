@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import type { DockState, PinnedApp } from '../../../shared/types'
 import type { PanelId } from './Panels'
-import { AppIcon, IconBluetooth, IconClose, IconGear, IconNexu, IconSearch, IconSpark, IconVolume, IconWifi, IconChevronUp } from './Icons'
+import { AppIcon, IconBluetooth, IconClose, IconGear, IconNexu, IconSearch, IconSpark, IconVolume, IconWifi, IconChevronUp, IconWidgets } from './Icons'
 
 interface Props {
   state: DockState
@@ -18,6 +18,7 @@ type Slot =
 
 const SYSTEM: Slot[] = [
   { key: 'p-buscar', label: 'Buscar', panel: 'buscar', icon: <IconSearch /> },
+  { key: 'p-widgets', label: 'Widgets', panel: 'widgets', icon: <IconWidgets /> },
   { key: 'p-claude', label: 'Claude', panel: 'claude', icon: <IconSpark /> },
   { key: 'p-sonido', label: 'Sonido', panel: 'sonido', icon: <IconVolume /> },
   { key: 'p-red', label: 'Red', panel: 'red', icon: <IconWifi /> },

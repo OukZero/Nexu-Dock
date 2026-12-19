@@ -1,6 +1,6 @@
 // Puente seguro entre el renderer y el proceso principal: window.dock
 import { contextBridge, ipcRenderer } from 'electron'
-import type { AppEntry, AudioState, BluetoothDevice, DisplayInfo, DockSettings, DockState, NetworkState, OpenWindowEntry, PinnedApp, TrayAppEntry } from '../shared/types'
+import type { MediaState, AppEntry, AudioState, BluetoothDevice, DisplayInfo, DockSettings, DockState, NetworkState, OpenWindowEntry, PinnedApp, TrayAppEntry } from '../shared/types'
 
 const dock = {
   state: (): Promise<DockState> => ipcRenderer.invoke('dock:state'),
@@ -13,6 +13,7 @@ const dock = {
   icon: (path: string): Promise<string | null> => ipcRenderer.invoke('dock:icon', path),
   windows: (): Promise<OpenWindowEntry[]> => ipcRenderer.invoke('dock:windows'),
   focus: (pid: number): Promise<boolean> => ipcRenderer.invoke('dock:focus', pid),
+  media: (action: 'get' | 'playpause' | 'next' | 'prev'): Promise<MediaState> => ipcRenderer.invoke('dock:media', action),
   audioGet: (): Promise<AudioState> => ipcRenderer.invoke('dock:audio-get'),
   audioSet: (volume: number): Promise<AudioState> => ipcRenderer.invoke('dock:audio-set', volume),
   audioMute: (muted: boolean): Promise<AudioState> => ipcRenderer.invoke('dock:audio-mute', muted),

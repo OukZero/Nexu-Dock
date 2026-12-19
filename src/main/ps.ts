@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process'
 import { app } from 'electron'
 import { join } from 'node:path'
 
-export type PsScript = 'audio.ps1' | 'system.ps1' | 'icon.ps1'
+export type PsScript = 'audio.ps1' | 'system.ps1' | 'icon.ps1' | 'media.ps1'
 
 function psDir(): string {
   return app.isPackaged

@@ -89,7 +89,7 @@ export default function App() {
 
   if (s.style === 'rueda') {
     return (
-      <div className={`shell dock--rueda ${editing ? 'is-editing' : ''}`} style={vars}>
+      <div className={`shell dock--rueda ${s.glass ? 'is-glass' : ''} ${editing ? 'is-editing' : ''}`} style={vars}>
         <Wheel
           state={state}
           activePanel={panel}
@@ -114,7 +114,7 @@ export default function App() {
   )
 
   return (
-    <div className={`shell dock--${s.style} edge-${s.edge} ${editing ? 'is-editing' : ''}`} style={vars}>
+    <div className={`shell dock--${s.style} edge-${s.edge} ${s.glass ? 'is-glass' : ''} ${editing ? 'is-editing' : ''}`} style={vars}>
       {/* Arriba la barra va primero y los paneles se despliegan hacia abajo. */}
       {s.edge === 'top' ? dock : <>{toolbar}{panelEl}{dock}</>}
       {s.edge === 'top' && <>{toolbar}{panelEl}</>}

@@ -22,6 +22,22 @@ function Base({ children, ...p }: P & { children: ReactNode }): ReactElement {
   )
 }
 
+export const IconWidgets = (p: P) => (
+  <Base {...p}><rect x="4" y="4" width="7" height="7" rx="2" /><rect x="13" y="4" width="7" height="7" rx="2" /><rect x="4" y="13" width="7" height="7" rx="2" /><rect x="13" y="13" width="7" height="7" rx="2" /></Base>
+)
+
+export const IconPlay = (p: P) => (
+  <Base {...p}><path d="M8 5.5v13l10-6.5z" fill="currentColor" /></Base>
+)
+
+export const IconPause = (p: P) => (
+  <Base {...p}><path d="M8 5v14M16 5v14" strokeWidth="3" /></Base>
+)
+
+export const IconSkip = ({ back, ...p }: P & { back?: boolean }) => (
+  <Base {...p}><g transform={back ? "translate(24 0) scale(-1 1)" : undefined}><path d="M6 5.5v13l9-6.5z" fill="currentColor" /><path d="M18 5v14" /></g></Base>
+)
+
 export const IconSearch = (p: P) => (
   <Base {...p}><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></Base>
 )

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import type { DockState, PinnedApp } from '../../../shared/types'
 import type { PanelId } from './Panels'
-import { AppIcon, IconBluetooth, IconChevronUp, IconGear, IconSearch, IconSpark, IconTaskbar, IconVolume, IconWifi } from './Icons'
+import { AppIcon, IconBluetooth, IconChevronUp, IconGear, IconSearch, IconSpark, IconTaskbar, IconVolume, IconWifi, IconWidgets } from './Icons'
 
 interface Props {
   state: DockState
@@ -11,6 +11,7 @@ interface Props {
 }
 
 const STATUS_BUTTONS: { id: PanelId; icon: ReactNode; label: string }[] = [
+  { id: 'widgets', icon: <IconWidgets />, label: 'Widgets' },
   { id: 'claude', icon: <IconSpark />, label: 'Claude' },
   { id: 'sonido', icon: <IconVolume />, label: 'Sonido' },
   { id: 'red', icon: <IconWifi />, label: 'Red' },
