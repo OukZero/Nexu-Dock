@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { DockState } from '../../../shared/types'
 import { Dock } from './Dock'
 import { WidgetsPanel, type PanelId } from './Panels'
-import { IconApp, IconBluetooth, IconGear, IconMove, IconSearch, IconSpark, IconVolume, IconWidgets, IconWifi } from './Icons'
+import { IconChevronUp, IconBluetooth, IconGear, IconMove, IconSearch, IconSpark, IconVolume, IconWidgets, IconWifi } from './Icons'
 
 interface Props {
   state: DockState
@@ -20,7 +20,7 @@ const PILL: { id: PanelId; label: string; icon: ReactNode }[] = [
   { id: 'sonido', label: 'Sonido', icon: <IconVolume /> },
   { id: 'red', label: 'Red', icon: <IconWifi /> },
   { id: 'bluetooth', label: 'Bluetooth', icon: <IconBluetooth /> },
-  { id: 'bandeja', label: 'Bandeja oculta', icon: <IconApp /> },
+  { id: 'bandeja', label: 'Bandeja oculta', icon: <IconChevronUp /> },
   { id: 'ajustes', label: 'Ajustes', icon: <IconGear /> }
 ]
 

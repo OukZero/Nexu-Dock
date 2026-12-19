@@ -633,7 +633,7 @@ kbd {
 .desk-dock { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; }
 .desk-dock .bar { width: auto; min-width: 200px; margin: 0; }
 .desk-dash {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -54%);
+  position: absolute; inset: 0; margin: auto; height: fit-content; transform: translateY(-3%);
   width: min(calc(100vw - 200px), 900px); max-height: calc(100vh - 220px); padding: 26px 30px 30px;
   border-radius: 34px; overflow: auto; display: block; animation: rise 320ms cubic-bezier(.16, 1, .3, 1) both;
   --u: clamp(0.9px, 0.11cqw, 1.3px);
