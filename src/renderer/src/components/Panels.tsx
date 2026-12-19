@@ -75,7 +75,7 @@ export function Panel(props: Props) {
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const DAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
 
-function WidgetsPanel() {
+export function WidgetsPanel() {
   const [now, setNow] = useState(() => new Date())
   const [media, setMedia] = useState<MediaState | null>(null)
   useEffect(() => {
@@ -533,7 +533,8 @@ function ChatPanel({ slot }: { slot: HTMLElement | null }) {
 const STYLES: { id: BarStyle; label: string; hint: string }[] = [
   { id: 'barra', label: 'Barra', hint: 'Pegada al borde' },
   { id: 'flotante', label: 'Flotante', hint: 'Cápsula separada' },
-  { id: 'rueda', label: 'Rueda', hint: 'Carrusel en el borde' }
+  { id: 'rueda', label: 'Rueda', hint: 'Carrusel en el borde' },
+  { id: 'escritorio', label: 'Escritorio', hint: 'Columna, widgets y dock' }
 ]
 
 function Switch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
@@ -579,9 +580,16 @@ function SettingsPanel({ state, onChanged, onEdit }: Props) {
         ))}
       </div>
 
+      {s.style === 'escritorio' ? (
+        <div className="wall-row">
+          <button className="btn btn--wide" onClick={() => void window.dock.wallpaperPick().then(onChanged)}>Elegir imagen de fondo…</button>
+          {s.wallpaper && <button className="btn" onClick={() => void set({ wallpaper: null })}>Quitar</button>}
+        </div>
+      ) : (
       <button className="btn btn--primary btn--wide" onClick={onEdit}>
         <IconMove width={16} height={16} /> Editar posición y tamaño
       </button>
+      )}
 
       <Card className="list">
         <div className="line">

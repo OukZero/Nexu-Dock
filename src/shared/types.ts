@@ -1,6 +1,6 @@
 // Tipos compartidos entre el proceso principal, el preload y el renderer.
 
-export type BarStyle = 'barra' | 'flotante' | 'rueda'
+export type BarStyle = 'barra' | 'flotante' | 'rueda' | 'escritorio'
 
 export interface PinnedApp {
   id: string
@@ -39,6 +39,8 @@ export interface DockSettings {
   wheelY: number
   /** Aspecto de cristal esmerilado (translúcido). */
   glass: boolean
+  /** Estilo escritorio: ruta de la imagen de fondo; null = sin imagen. */
+  wallpaper: string | null
 }
 
 export interface DisplayInfo {
@@ -126,7 +128,8 @@ export const DEFAULT_SETTINGS: DockSettings = {
   theme: 'terracota',
   displayId: null,
   edge: 'bottom',
-  glass: false
+  glass: false,
+  wallpaper: null
 }
 
 export const ICON_SIZE_RANGE = { min: 32, max: 72 }

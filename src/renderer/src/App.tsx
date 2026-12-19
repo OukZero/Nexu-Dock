@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { autoBarWidth, type DockSettings, type DockState } from '../../shared/types'
 import { warmUp } from './cache'
 import { Dock } from './components/Dock'
+import { Desktop } from './components/Desktop'
 import { Wheel } from './components/Wheel'
 import { EditToolbar } from './components/EditToolbar'
 import { Panel, type PanelId } from './components/Panels'
@@ -100,6 +101,16 @@ export default function App() {
           {toolbar}
           {panelEl}
         </Wheel>
+      </div>
+    )
+  }
+
+  if (s.style === 'escritorio') {
+    return (
+      <div className={`shell dock--escritorio is-glass ${s.glass ? 'is-glass-strong' : ''}`} style={vars}>
+        <Desktop state={state} activePanel={panel} onPanel={(p) => setPanel((cur) => (cur === p ? null : p))} onChanged={refresh}>
+          {panelEl}
+        </Desktop>
       </div>
     )
   }

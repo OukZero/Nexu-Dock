@@ -8,6 +8,8 @@ interface Props {
   activePanel: PanelId | null
   onPanel: (p: PanelId) => void
   onChanged: () => void
+  /** Solo las apps ancladas (estilo escritorio: el resto vive en la columna lateral). */
+  bare?: boolean
 }
 
 const STATUS_BUTTONS: { id: PanelId; icon: ReactNode; label: string }[] = [
@@ -20,7 +22,7 @@ const STATUS_BUTTONS: { id: PanelId; icon: ReactNode; label: string }[] = [
   { id: 'ajustes', icon: <IconGear />, label: 'Ajustes' }
 ]
 
-export function Dock({ state, activePanel, onPanel, onChanged }: Props) {
+export function Dock({ state, activePanel, onPanel, onChanged, bare }: Props) {
   const { settings, pinned } = state
   const itemRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
   const [now, setNow] = useState(() => new Date())
@@ -79,13 +81,13 @@ export function Dock({ state, activePanel, onPanel, onChanged }: Props) {
 
   return (
     <div className="bar" onMouseMove={onMove} onMouseLeave={onLeave}>
-      <button
+      {!bare && <button
         className={`icon-btn ${activePanel === 'buscar' ? 'is-active' : ''}`}
         title="Buscar aplicaciones (Ctrl+Alt+Espacio)"
         onClick={() => onPanel('buscar')}
       >
         <IconSearch />
-      </button>
+      </button>}
 
       <div className="items">
         {pinned.length === 0 && <span className="hint">Busca una app y pulsa «Anclar» para fijarla aquí</span>}
@@ -111,7 +113,7 @@ export function Dock({ state, activePanel, onPanel, onChanged }: Props) {
         ))}
       </div>
 
-      <span className="sep" />
+      {!bare && <><span className="sep" />
 
       <div className="status">
         {STATUS_BUTTONS.map((b) => (
@@ -137,7 +139,7 @@ export function Dock({ state, activePanel, onPanel, onChanged }: Props) {
             <span>{date}</span>
           </div>
         )}
-      </div>
+      </div></>}
     </div>
   )
 }

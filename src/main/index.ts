@@ -2,6 +2,7 @@
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, screen, shell } from 'electron'
 import { basename, extname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { listApps, iconFor } from './apps'
 import { loadStore, saveStore, store } from './store'
 import { runPs } from './ps'
@@ -88,6 +89,7 @@ function wheelLayout(s: DockSettings): Electron.Rectangle {
 
 function layoutFor(s: DockSettings, open: boolean, edit: boolean): Electron.Rectangle {
   if (s.style === 'rueda') return wheelLayout(s)
+  if (s.style === 'escritorio') return areaOf(s) // ventana a pantalla completa, transparente al clic fuera de lo interactivo
   const wa = areaOf(s)
   const flush = s.style === 'barra'
   const barW = flush ? wa.width : Math.min(wa.width, Math.max(BAR_WIDTH_MIN, s.barWidth || autoBarWidth(wa.width)))
@@ -111,7 +113,7 @@ function applyLayout(): void {
   if (!win) return
   const s = store().settings
   win.setMovable(editing && s.style === 'flotante')
-  if (s.style !== 'rueda') win.setIgnoreMouseEvents(false)
+  if (s.style !== 'rueda' && s.style !== 'escritorio') win.setIgnoreMouseEvents(false)
   win.setBounds(layoutFor(s, panelOpen, editing))
   syncAppBar()
 }
@@ -324,6 +326,26 @@ function registerIpc(): void {
   })
 
   // Rueda: la ventana es grande y transparente; fuera de los elementos interactivos los clics pasan a lo que hay detrás.
+  ipcMain.handle('dock:wallpaper-pick', async () => {
+    const res = await dialog.showOpenDialog(win!, {
+      title: 'Elegir imagen de fondo',
+      properties: ['openFile'],
+      filters: [{ name: 'Imágenes', extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp'] }]
+    })
+    if (res.canceled || !res.filePaths[0]) return false
+    store().settings = { ...store().settings, wallpaper: res.filePaths[0] }
+    saveStore()
+    return true
+  })
+  ipcMain.handle('dock:wallpaper-get', () => {
+    const p = store().settings.wallpaper
+    if (!p) return null
+    try {
+      const mime = extname(p).toLowerCase() === '.png' ? 'image/png' : extname(p).toLowerCase() === '.webp' ? 'image/webp' : extname(p).toLowerCase() === '.bmp' ? 'image/bmp' : 'image/jpeg'
+      return `data:${mime};base64,${readFileSync(p).toString('base64')}`
+    } catch { return null }
+  })
+
   ipcMain.handle('dock:ignore', (_e, ignore: boolean) => {
     if (ignore) win?.setIgnoreMouseEvents(true, { forward: true })
     else win?.setIgnoreMouseEvents(false)
