@@ -10,9 +10,11 @@
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
-    "dist": "electron-vite build && electron-builder --win"
+    "dist": "electron-vite build && electron-builder --win",
+    "release": "electron-vite build && electron-builder --win --publish never"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "koffi": "^2.9.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -72,11 +74,18 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "perMachine": false,
-      "artifactName": "${productName}-Setup-${version}.${ext}"
+      "artifactName": "Nexu-Dock-Setup-${version}.${ext}"
     },
-    "publish": null,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "OukZero",
+        "repo": "Nexu-Dock",
+        "releaseType": "release"
+      }
+    ],
     "portable": {
-      "artifactName": "${productName}-Portable-${version}.${ext}"
+      "artifactName": "Nexu-Dock-Portable-${version}.${ext}"
     }
   },
   "author": "Nexu"

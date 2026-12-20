@@ -11,6 +11,7 @@ export default function App() {
   const [state, setState] = useState<DockState | null>(null)
   const [panel, setPanel] = useState<PanelId | null>(null)
   const [editing, setEditing] = useState(false)
+  const [fit, setFit] = useState(0) // ancho que pide el contenido de la barra
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
@@ -66,7 +67,7 @@ export default function App() {
   const vars = {
     ['--icon' as string]: `${s.iconSize}px`,
     ['--bar-h' as string]: `${s.iconSize + (s.style === 'barra' ? 18 : 26)}px`,
-    ['--bar-w' as string]: s.style === 'barra' ? '100%' : `${Math.min(state.area.width, s.barWidth || autoBarWidth(state.area.width))}px`,
+    ['--bar-w' as string]: s.style === 'barra' ? '100%' : `${Math.min(state.area.width, s.barWidth || fit || autoBarWidth(state.area.width))}px`,
     ...appearanceVars(s),
     ['--bar-blur' as string]: `${fx.blur}px`
   } as CSSProperties
@@ -115,6 +116,7 @@ export default function App() {
       activePanel={panel}
       onPanel={(p) => setPanel((cur) => (cur === p ? null : p))}
       onChanged={refresh}
+      onFit={(w) => { setFit(w); window.dock.barFit(w) }}
     />
   )
 

@@ -65,6 +65,8 @@ export interface DockSettings {
   sinkBehind: boolean
   /** Inicia Nexu Dock al iniciar sesión en Windows. */
   startWithSystem: boolean
+  /** Descargar las actualizaciones automáticamente. */
+  autoUpdate: boolean
 }
 
 export interface BarFx {
@@ -250,6 +252,16 @@ export interface TrayAppEntry {
   promoted: boolean
 }
 
+export interface UpdateState {
+  /** dev = ejecutando desde el código (sin actualizaciones). */
+  status: 'dev' | 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error'
+  current: string
+  version?: string
+  percent?: number
+  checkedAt?: number
+  error?: string
+}
+
 export interface DockState {
   pinned: PinnedApp[]
   settings: DockSettings
@@ -336,7 +348,8 @@ export const DEFAULT_SETTINGS: DockSettings = {
   fx: DEFAULT_FX,
   showOpen: true,
   sinkBehind: false,
-  startWithSystem: false
+  startWithSystem: false,
+  autoUpdate: true
 }
 
 export const ICON_SIZE_RANGE = { min: 32, max: 72 }

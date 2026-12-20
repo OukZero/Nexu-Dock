@@ -6,7 +6,7 @@ import {
   AppIcon, IconApp, IconBluetooth, IconClose, IconEthernet, IconMove, IconPause, IconPin, IconPlay, IconPlus, IconSearch, IconSkip, IconWidgets, IconSpark, IconVolume, IconWifi
 } from './Icons'
 import type {
-  AppEntry, AudioState, MediaState, BarStyle, BluetoothDevice, DockState, NetworkState, OpenWindowEntry, TrayAppEntry
+  AppEntry, AudioState, MediaState, BarStyle, BluetoothDevice, DockState, NetworkState, OpenWindowEntry, TrayAppEntry, UpdateState
 } from '../../../shared/types'
 import { SKINS, THEMES } from '../../../shared/types'
 
@@ -545,6 +545,42 @@ export function Switch({ checked, onChange }: { checked: boolean; onChange: (v: 
   )
 }
 
+function UpdateCard({ autoUpdate, onAuto }: { autoUpdate: boolean; onAuto: (v: boolean) => void }) {
+  const [u, setU] = useState<UpdateState | null>(null)
+  useEffect(() => {
+    void window.dock.updateState().then(setU)
+    return window.dock.onUpdate(setU)
+  }, [])
+  if (!u) return null
+  const msg: Record<UpdateState['status'], string> = {
+    dev: 'Versión de desarrollo: no se actualiza sola.',
+    idle: 'Sin comprobar todavía.',
+    checking: 'Buscando actualizaciones…',
+    none: 'Estás al día.',
+    available: `Hay una versión nueva: ${u.version}.`,
+    downloading: `Descargando ${u.version ?? ''}… ${u.percent ?? 0}%`,
+    ready: `La versión ${u.version} está lista para instalar.`,
+    error: u.error ?? 'No se pudo comprobar.'
+  }
+  const busy = u.status === 'checking' || u.status === 'downloading'
+  return (
+    <Card className="list">
+      <div className="line">
+        <span><strong>Actualizaciones</strong> <small className="muted">versión {u.current}</small><br /><small className="muted">{msg[u.status]}</small></span>
+        {u.status === 'ready'
+          ? <button className="btn btn--primary btn--tiny" onClick={() => void window.dock.updateInstall()}>Reiniciar e instalar</button>
+          : u.status === 'available'
+            ? <button className="btn btn--primary btn--tiny" onClick={() => void window.dock.updateDownload()}>Descargar</button>
+            : <button className="btn btn--tiny" disabled={busy || u.status === 'dev'} onClick={() => void window.dock.updateCheck()}>Buscar</button>}
+      </div>
+      <div className="line">
+        <span>Descargar automáticamente <small className="muted">se instala al cerrar la app</small></span>
+        <Switch checked={autoUpdate} onChange={onAuto} />
+      </div>
+    </Card>
+  )
+}
+
 function SettingsPanel({ state, onChanged, onEdit }: Props) {
   const s = state.settings
   const set = async (partial: Partial<typeof s>) => {
@@ -684,6 +720,8 @@ function SettingsPanel({ state, onChanged, onEdit }: Props) {
           <Switch checked={state.taskbarHidden} onChange={() => void window.dock.taskbarToggle().then(onChanged)} />
         </div>
       </Card>
+
+      <UpdateCard autoUpdate={s.autoUpdate} onAuto={(v) => void set({ autoUpdate: v })} />
 
       <button className="btn btn--danger" onClick={() => void window.dock.quit()}>Salir de Nexu Dock</button>
     </div>

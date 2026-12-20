@@ -1,6 +1,6 @@
 // Puente seguro entre el renderer y el proceso principal: window.dock
 import { contextBridge, ipcRenderer } from 'electron'
-import type { MediaState, AppEntry, AudioState, BluetoothDevice, DisplayInfo, DockSettings, DockState, NetworkState, OpenWindowEntry, PinnedApp, SystemInfo, TrayAppEntry, WeatherInfo } from '../shared/types'
+import type { MediaState, AppEntry, AudioState, BluetoothDevice, DisplayInfo, DockSettings, DockState, NetworkState, OpenWindowEntry, PinnedApp, SystemInfo, UpdateState, TrayAppEntry, WeatherInfo } from '../shared/types'
 
 const dock = {
   state: (): Promise<DockState> => ipcRenderer.invoke('dock:state'),
@@ -52,6 +52,16 @@ const dock = {
     return () => ipcRenderer.removeListener('chat:delta', h)
   },
   quit:(): Promise<boolean> => ipcRenderer.invoke('dock:quit'),
+  barFit: (width: number): void => ipcRenderer.send('dock:fit', width),
+  updateState: (): Promise<UpdateState> => ipcRenderer.invoke('dock:update-state'),
+  updateCheck: (): Promise<UpdateState> => ipcRenderer.invoke('dock:update-check'),
+  updateDownload: (): Promise<void> => ipcRenderer.invoke('dock:update-download'),
+  updateInstall: (): Promise<boolean> => ipcRenderer.invoke('dock:update-install'),
+  onUpdate: (cb: (s: UpdateState) => void): (() => void) => {
+    const h = (_e: unknown, s: UpdateState): void => cb(s)
+    ipcRenderer.on('dock:update', h)
+    return () => ipcRenderer.removeListener('dock:update', h)
+  },
   onFocusSearch: (cb: () => void): (() => void) => {
     const listener = (): void => cb()
     ipcRenderer.on('dock:focus-search', listener)
