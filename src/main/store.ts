@@ -26,7 +26,7 @@ function migrate(raw: Record<string, unknown> = {}): DockSettings {
   if (!Array.isArray(widget.links)) widget.links = []
   if (!Array.isArray(widget.extras)) widget.extras = []
   widget.study = { ...DEFAULT_STUDY, ...(widget.study ?? {}) }
-  if (widget.layout !== 'estudio') widget.layout = 'clasico'
+  if (!['estudio', 'completo', 'anime'].includes(widget.layout)) widget.layout = 'clasico'
   if (!Array.isArray(s.customThemes)) s.customThemes = []
   if (typeof s.customCss !== 'string') s.customCss = ''
   s.fx = { ...DEFAULT_FX, ...(old.fx ?? {}) }

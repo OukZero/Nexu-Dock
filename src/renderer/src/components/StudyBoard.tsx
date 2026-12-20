@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { MediaState, StudyData, WeatherInfo } from '../../../shared/types'
 import { IconPause, IconPlay, IconSkip } from './Icons'
-import { typing, useDebouncedSave } from './ExtraWidgets'
+import { typing, useDebouncedSave, System, Calculator, Stopwatch, WorldClock } from './ExtraWidgets'
+import { Select } from './Select'
 
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const DAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
@@ -154,7 +155,7 @@ function TasksCard({ st, up }: { st: StudyData; up: (p: Partial<StudyData>) => v
       {adding && (
         <div className="sb-form sb-form--row">
           <input {...typing} placeholder="Nueva tarea" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
-          <select value={when} onChange={(e) => setWhen(e.target.value)}><option>Hoy</option><option>Mañana</option><option>Esta semana</option><option>Más adelante</option></select>
+          <Select value={when} options={['Hoy', 'Mañana', 'Esta semana', 'Más adelante']} onChange={setWhen} />
           <button className="sb-btn" onClick={add}>Añadir</button>
         </div>
       )}
@@ -235,7 +236,7 @@ function DeadlinesCard({ st, up, now }: { st: StudyData; up: (p: Partial<StudyDa
         <div className="sb-form sb-form--row">
           <input {...typing} placeholder="Entrega o examen" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && add()} />
           <input type="date" {...typing} value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} />
-          <select value={f.level} onChange={(e) => setF({ ...f, level: e.target.value as 'Alta' | 'Media' | 'Baja' })}><option>Alta</option><option>Media</option><option>Baja</option></select>
+          <Select value={f.level} options={['Alta', 'Media', 'Baja']} onChange={(v) => setF({ ...f, level: v as 'Alta' | 'Media' | 'Baja' })} />
           <button className="sb-btn" onClick={add}>Añadir</button>
         </div>
       )}
@@ -322,7 +323,7 @@ function HabitsCard({ st, up }: { st: StudyData; up: (p: Partial<StudyData>) => 
 }
 
 /** Panel de estudio: saludo, reloj y tarjetas de calendario, horario, clima, tareas, enfoque, plazos, notas, música y hábitos. */
-export function StudyBoard({ now, userName, tagline, study, onChange }: { now: Date; userName: string; tagline: string; study: StudyData; onChange: (p: Partial<StudyData>) => void }) {
+export function StudyBoard({ variant = 'estudio', now, userName, tagline, study, onChange }: { variant?: 'estudio' | 'completo' | 'anime'; now: Date; userName: string; tagline: string; study: StudyData; onChange: (p: Partial<StudyData>) => void }) {
   const h = now.getHours()
   const hello = h < 6 ? 'Buenas noches' : h < 13 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches'
   const mm = String(now.getMinutes()).padStart(2, '0')
@@ -330,11 +331,12 @@ export function StudyBoard({ now, userName, tagline, study, onChange }: { now: D
   const marks = new Set(study.deadlines.map((d) => d.due))
   const date = `${DAYS[now.getDay()]}, ${now.getDate()} de ${MONTHS[now.getMonth()]} de ${now.getFullYear()}`
   return (
-    <div className="sb">
+    <div className={`sb sb--${variant}`}>
+      {variant === 'anime' && <div className="sb-petals" aria-hidden>{Array.from({ length: 16 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${-(i * 1.3) % 14}s`, animationDuration: `${11 + (i % 5) * 2}s`, ['--s' as string]: `${0.6 + (i % 4) * 0.25}` }} />)}</div>}
       <header className="sb-head">
         <div>
-          <h1>{hello},<br /><span>{userName}</span> <em>👋</em></h1>
-          <p>{tagline || 'Enfoca · Planifica · Ejecuta · Triunfa'}</p>
+          <h1>{hello},<br /><span>{userName}</span> <em>{variant === 'anime' ? '✨' : '👋'}</em></h1>
+          <p>{variant === 'anime' && <b className="sb-kana">頑張れ！</b>}{tagline || 'Enfoca · Planifica · Ejecuta · Triunfa'}</p>
         </div>
         <div className="sb-clock">
           <div className="sb-time">{hh}:{mm}{study.hour12 && <small>{h < 12 ? 'AM' : 'PM'}</small>}</div>
@@ -351,6 +353,14 @@ export function StudyBoard({ now, userName, tagline, study, onChange }: { now: D
         <NotesCard st={study} up={onChange} />
         <MusicCard st={study} />
         <HabitsCard st={study} up={onChange} />
+        {variant === 'completo' && (
+          <>
+            <Card title="Sistema" className="sb-sys"><System /></Card>
+            <Card title="Calculadora" className="sb-calc"><Calculator /></Card>
+            <Card title="Cronómetro" className="sb-stop"><Stopwatch /></Card>
+            <Card title="Reloj mundial" className="sb-world"><WorldClock zones={study.zones} onZones={(zones) => onChange({ zones })} /></Card>
+          </>
+        )}
       </div>
     </div>
   )

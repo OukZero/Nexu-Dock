@@ -178,7 +178,7 @@ export function Dock({ state, activePanel, onPanel, onChanged, bare, onFit }: Pr
               else itemRefs.current.delete(p.id)
             }}
             className={`app-item ${dragId === p.id ? 'is-dragging' : ''} ${runningOf.has(p.id) ? 'is-running' : ''}`}
-            title={p.name}
+            title={runningOf.has(p.id) ? undefined : p.name}
             draggable
             onDragStart={() => setDragId(p.id)}
             onDragOver={(e) => e.preventDefault()}
@@ -201,7 +201,6 @@ export function Dock({ state, activePanel, onPanel, onChanged, bare, onFit }: Pr
               else itemRefs.current.delete('w' + w.hwnd)
             }}
             className="app-item is-running is-open"
-            title={w.title || w.name}
             onClick={() => { hidePreview(); void window.dock.focus(w.hwnd) }}
             onMouseEnter={(e) => showPreview(w, e.currentTarget)}
             onMouseLeave={hidePreview}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type RefObject } from 'react'
+import { Select } from './Select'
 import type { ExtraWidget, SystemInfo, WeatherInfo } from '../../../shared/types'
 
 const TITLES: Record<ExtraWidget['type'], string> = { notes: 'Notas', tasks: 'Tareas', system: 'Sistema', timer: 'Temporizador', weather: 'Clima', clock: 'Reloj', calendar: 'Calendario', calculator: 'Calculadora', stopwatch: 'Cronómetro', countdown: 'Cuenta atrás', worldclock: 'Reloj mundial' }
@@ -61,7 +62,7 @@ function Meter({ label, value, text }: { label: string; value: number; text: str
   )
 }
 
-function System() {
+export function System() {
   const [info, setInfo] = useState<SystemInfo | null>(null)
   useEffect(() => {
     let alive = true
@@ -187,7 +188,7 @@ function CalendarW() {
   )
 }
 
-function Calculator() {
+export function Calculator() {
   const [expr, setExpr] = useState('')
   const [res, setRes] = useState('')
   const press = (k: string): void => {
@@ -217,7 +218,7 @@ function Calculator() {
   )
 }
 
-function Stopwatch() {
+export function Stopwatch() {
   const [ms, setMs] = useState(0)
   const [run, setRun] = useState(false)
   const [laps, setLaps] = useState<number[]>([])
@@ -264,18 +265,15 @@ function Countdown({ x, onChange }: { x: ExtraWidget; onChange: (p: Partial<Extr
 
 const ZONES: [string, string][] = [['Madrid', 'Europe/Madrid'], ['Londres', 'Europe/London'], ['Nueva York', 'America/New_York'], ['Ciudad de México', 'America/Mexico_City'], ['Bogotá', 'America/Bogota'], ['Buenos Aires', 'America/Argentina/Buenos_Aires'], ['Tokio', 'Asia/Tokyo'], ['Sídney', 'Australia/Sydney']]
 
-function WorldClock({ x, onChange }: { x: ExtraWidget; onChange: (p: Partial<ExtraWidget>) => void }) {
+export function WorldClock({ zones: zs, onZones }: { zones?: string[]; onZones: (z: string[]) => void }) {
   const n = useNow(10000)
-  const zones = x.zones ?? ['Europe/Madrid', 'America/New_York', 'Asia/Tokyo']
+  const zones = zs ?? ['Europe/Madrid', 'America/New_York', 'Asia/Tokyo']
   const name = (z: string): string => ZONES.find((p) => p[1] === z)?.[0] ?? z
   return (
     <div className="wb-world">
       {zones.map((z, i) => (
         <div key={z + i} className="wb-world-row">
-          <select className="wb-input" value={z} onChange={(e) => onChange({ zones: zones.map((q, j) => (j === i ? e.target.value : q)) })}>
-            {ZONES.map(([l, v]) => <option key={v} value={v}>{l}</option>)}
-            {!ZONES.some((p) => p[1] === z) && <option value={z}>{name(z)}</option>}
-          </select>
+          <Select value={z} options={[...ZONES.map(([l, v]) => ({ value: v, label: l })), ...(ZONES.some((p) => p[1] === z) ? [] : [{ value: z, label: name(z) }])]} onChange={(v) => onZones(zones.map((q, j) => (j === i ? v : q)))} />
           <strong>{n.toLocaleTimeString('es', { timeZone: z, hour: '2-digit', minute: '2-digit' })}</strong>
         </div>
       ))}
@@ -322,7 +320,7 @@ export function ExtraCard({ x, editing, stageRef, onChange, onRemove }: {
         {x.type === 'calculator' && <Calculator />}
         {x.type === 'stopwatch' && <Stopwatch />}
         {x.type === 'countdown' && <Countdown x={x} onChange={onChange} />}
-        {x.type === 'worldclock' && <WorldClock x={x} onChange={onChange} />}
+        {x.type === 'worldclock' && <WorldClock zones={x.zones} onZones={(zones) => onChange({ zones })} />}
       </div>
     </div>
   )
