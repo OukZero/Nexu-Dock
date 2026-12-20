@@ -12,10 +12,12 @@ import { setWindowsTaskbarVisible } from './taskbar'
 import { releaseAppBar, reservation, reserveAppBar } from './appbar'
 import { checkForUpdate, downloadUpdate, getUpdateState, initUpdater, installUpdate } from './updater'
 import { sendToBottom, bringToTop, foregroundWindow, hwndOf } from './zorder'
+import { listWindows, focusWindow, previewWindow } from './windows'
 import { BAR_WIDTH_MIN, autoBarWidth } from '../shared/types'
 import type { MediaState, AudioState, DisplayInfo, BluetoothDevice, DockSettings, DockState, NetworkState, OpenWindowEntry, PinnedApp, TrayAppEntry } from '../shared/types'
 
 const HEADROOM = 12            // espacio sobre la barra para el efecto de crecer
+const PREVIEW_AREA = 200       // vista previa de ventana + separación
 const PANEL_AREA = 440         // panel 430 + separación
 const EDIT_AREA = 370          // barra de herramientas del modo edición + separación
 const PANEL_WIDTH = 780
@@ -28,6 +30,7 @@ let wwin: BrowserWindow | null = null
 let widgetEditing = false
 let bottomTimer: NodeJS.Timeout | null = null
 let panelOpen = false
+let previewOpen = false // espacio extra sobre la barra para la vista previa de una ventana
 let fitWidth = 0 // ancho que necesita el contenido de la barra (lo mide la interfaz)
 let editing = false
 
@@ -101,7 +104,7 @@ function layoutFor(s: DockSettings, open: boolean, edit: boolean): Electron.Rect
   const flush = s.style === 'barra'
   const barW = flush ? wa.width : s.barWidth ? Math.min(wa.width, Math.max(BAR_WIDTH_MIN, s.barWidth)) : Math.min(wa.width, fitWidth || autoBarWidth(wa.width))
   const width = Math.min(wa.width, Math.max(barW, edit ? EDIT_WIDTH : open ? PANEL_WIDTH : 0))
-  const height = Math.min(wa.height, barHeight(s) + HEADROOM + (edit ? EDIT_AREA : open ? PANEL_AREA : 0))
+  const height = Math.min(wa.height, barHeight(s) + HEADROOM + (edit ? EDIT_AREA : open ? PANEL_AREA : previewOpen ? PREVIEW_AREA : 0))
 
   const cx = flush || !s.pos ? wa.x + wa.width / 2 : s.pos.cx
   const x = Math.min(wa.x + wa.width - width, Math.max(wa.x, Math.round(cx - width / 2)))
@@ -401,11 +404,17 @@ function registerIpc(): void {
   ipcMain.handle('dock:icon', (_e, path: string) => iconFor(path))
 
   ipcMain.handle('dock:windows', async (): Promise<OpenWindowEntry[]> => {
-    try { return await runPs<OpenWindowEntry[]>('system.ps1', ['-Action', 'windows']) } catch { return [] }
+    try { return listWindows() } catch { return [] }
   })
 
-  ipcMain.handle('dock:focus', (_e, pid: number) =>
-    runPs<{ ok: boolean }>('system.ps1', ['-Action', 'focus', '-Value', String(pid)]).then((r) => r.ok)
+  ipcMain.handle('dock:preview', (_e, hwnd: number) => previewWindow(hwnd))
+  ipcMain.handle('dock:preview-space', (_e, on: boolean) => {
+    if (previewOpen === on) return true
+    previewOpen = on
+    applyLayout()
+    return true
+  })
+  ipcMain.handle('dock:focus', (_e, hwnd: number) => focusWindow(hwnd)
   )
 
   ipcMain.handle('dock:media', (_e, action: 'get' | 'playpause' | 'next' | 'prev') =>

@@ -35,6 +35,33 @@ export function Dock({ state, activePanel, onPanel, onChanged, bare, onFit }: Pr
   const [now, setNow] = useState(() => new Date())
   const [dragId, setDragId] = useState<string | null>(null)
   const [open, setOpen] = useState<OpenWindowEntry[]>([])
+  // Vista previa de la ventana bajo el cursor.
+  const [pv, setPv] = useState<{ w: OpenWindowEntry; x: number; img: string | null } | null>(null)
+  const pvTimer = useRef<number | undefined>(undefined)
+  const pvOpen = useRef(false)
+
+  const showPreview = (w: OpenWindowEntry, el: HTMLElement): void => {
+    window.clearTimeout(pvTimer.current)
+    pvTimer.current = window.setTimeout(async () => {
+      const bar = barRef.current
+      if (!bar) return
+      const r = el.getBoundingClientRect()
+      const b = bar.getBoundingClientRect()
+      pvOpen.current = true
+      await window.dock.previewSpace(true)
+      const img = await window.dock.preview(w.hwnd)
+      if (!pvOpen.current) return
+      setPv({ w, x: Math.max(128, Math.min(b.width - 128, r.left + r.width / 2 - b.left)), img })
+    }, 350)
+  }
+  const hidePreview = (): void => {
+    window.clearTimeout(pvTimer.current)
+    if (!pvOpen.current) return
+    pvOpen.current = false
+    setPv(null)
+    pvTimer.current = window.setTimeout(() => { if (!pvOpen.current) void window.dock.previewSpace(false) }, 120)
+  }
+  useEffect(() => () => { window.clearTimeout(pvTimer.current); if (pvOpen.current) void window.dock.previewSpace(false) }, [])
 
   // Ventanas abiertas: se consultan cada pocos segundos (es una consulta pesada).
   useEffect(() => {
@@ -99,11 +126,12 @@ export function Dock({ state, activePanel, onPanel, onChanged, bare, onFit }: Pr
   }
   const onLeave = () => {
     itemRefs.current.forEach((el) => { el.style.transform = '' })
+    hidePreview()
   }
 
   const launch = async (p: PinnedApp) => {
     const w = runningOf.get(p.id)
-    if (w) { void window.dock.focus(w.pid); return }
+    if (w) { hidePreview(); void window.dock.focus(w.hwnd); return }
     const res = await window.dock.launch(p.path)
     if (res !== true) alert(`No se pudo abrir ${p.name}:\n${res}`)
   }
@@ -157,6 +185,8 @@ export function Dock({ state, activePanel, onPanel, onChanged, bare, onFit }: Pr
             onDrop={() => void dropOn(p.id)}
             onDragEnd={() => setDragId(null)}
             onClick={() => void launch(p)}
+            onMouseEnter={(e) => { const w = runningOf.get(p.id); if (w) showPreview(w, e.currentTarget); else hidePreview() }}
+            onMouseLeave={hidePreview}
             onContextMenu={(e) => { e.preventDefault(); void remove(p) }}
           >
             <AppIcon path={p.path} name={p.name} />
@@ -165,19 +195,28 @@ export function Dock({ state, activePanel, onPanel, onChanged, bare, onFit }: Pr
         {extra.length > 0 && <span className="items-sep" />}
         {extra.map((w) => (
           <button
-            key={'w' + w.pid}
+            key={'w' + w.hwnd}
             ref={(el) => {
-              if (el) itemRefs.current.set('w' + w.pid, el)
-              else itemRefs.current.delete('w' + w.pid)
+              if (el) itemRefs.current.set('w' + w.hwnd, el)
+              else itemRefs.current.delete('w' + w.hwnd)
             }}
             className="app-item is-running is-open"
             title={w.title || w.name}
-            onClick={() => void window.dock.focus(w.pid)}
+            onClick={() => { hidePreview(); void window.dock.focus(w.hwnd) }}
+            onMouseEnter={(e) => showPreview(w, e.currentTarget)}
+            onMouseLeave={hidePreview}
           >
             {w.path ? <AppIcon path={w.path} name={w.name} /> : <span className="initials">{w.name.slice(0, 2)}</span>}
           </button>
         ))}
       </div>
+
+      {pv && (
+        <div className="win-preview" style={{ left: pv.x }}>
+          <div className="win-preview-img">{pv.img ? <img src={pv.img} alt="" /> : <span>{pv.w.minimized ? 'Ventana minimizada' : 'Sin vista previa'}</span>}</div>
+          <strong>{pv.w.title}</strong>
+        </div>
+      )}
 
       {!bare && <><span className="sep" />
 

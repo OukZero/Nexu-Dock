@@ -98,7 +98,7 @@ export interface CustomTheme {
   accent: string
 }
 
-export type ExtraType = 'notes' | 'tasks' | 'system' | 'timer' | 'weather'
+export type ExtraType = 'notes' | 'tasks' | 'system' | 'timer' | 'weather' | 'clock' | 'calendar' | 'calculator' | 'stopwatch' | 'countdown' | 'worldclock'
 
 export interface ExtraWidget {
   id: string
@@ -109,6 +109,11 @@ export interface ExtraWidget {
   text?: string
   tasks?: { id: string; text: string; done: boolean }[]
   city?: string
+  /** Cuenta atrás: fecha objetivo (YYYY-MM-DD) y etiqueta. */
+  target?: string
+  label?: string
+  /** Reloj mundial: zonas horarias IANA. */
+  zones?: string[]
 }
 
 export const EXTRA_TYPES: { type: ExtraType; label: string }[] = [
@@ -116,7 +121,13 @@ export const EXTRA_TYPES: { type: ExtraType; label: string }[] = [
   { type: 'tasks', label: 'Tareas' },
   { type: 'system', label: 'Sistema' },
   { type: 'timer', label: 'Temporizador' },
-  { type: 'weather', label: 'Clima' }
+  { type: 'weather', label: 'Clima' },
+  { type: 'clock', label: 'Reloj' },
+  { type: 'calendar', label: 'Calendario' },
+  { type: 'calculator', label: 'Calculadora' },
+  { type: 'stopwatch', label: 'Cronómetro' },
+  { type: 'countdown', label: 'Cuenta atrás' },
+  { type: 'worldclock', label: 'Reloj mundial' }
 ]
 
 export interface SystemInfo { cpu: number; memUsed: number; memTotal: number }
@@ -213,6 +224,9 @@ export interface AppEntry {
 }
 
 export interface OpenWindowEntry {
+  /** Identificador de la ventana (HWND). */
+  hwnd: number
+  minimized?: boolean
   pid: number
   name: string
   title: string
