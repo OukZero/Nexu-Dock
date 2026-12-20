@@ -140,7 +140,7 @@ export interface QuickLink {
   target: string
 }
 
-export type WidgetLayout = 'clasico' | 'estudio'
+export type WidgetLayout = 'clasico' | 'estudio' | 'completo' | 'anime'
 
 export interface StudyData {
   schedule: { id: string; start: string; end: string; title: string; sub: string }[]
@@ -154,6 +154,8 @@ export interface StudyData {
   playlist: string
   playlistSub: string
   hour12: boolean
+  /** Zonas horarias del reloj mundial (diseño completo). */
+  zones?: string[]
 }
 
 

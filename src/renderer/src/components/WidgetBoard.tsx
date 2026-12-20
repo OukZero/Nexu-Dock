@@ -146,7 +146,7 @@ export function WidgetBoard() {
   }, [])
 
   // Sin imagen de fondo la ventana es transparente: los clics fuera del tablero pasan al escritorio.
-  const estudio = w.layout === 'estudio'
+  const estudio = w.layout !== 'clasico'
   const solid = !!bg || editing || estudio
   useEffect(() => {
     let ignoring: boolean | null = null
@@ -198,7 +198,7 @@ export function WidgetBoard() {
   })
 
   return (
-    <div className={`wb edge-${s.edge} ${bg ? 'has-bg' : ''} ${estudio ? 'layout-estudio' : ''} ${editing ? 'is-editing' : ''}`} style={{ ...style, backgroundImage: bg ? `url(${bg})` : undefined }}>
+    <div className={`wb edge-${s.edge} ${bg ? 'has-bg' : ''} ${estudio ? 'layout-estudio layout-' + w.layout : ''} ${editing ? 'is-editing' : ''}`} style={{ ...style, backgroundImage: bg ? `url(${bg})` : undefined }}>
       {bg && <div className="wb-dim" style={{ opacity: w.bgDim / 100 }} />}
 
       {(
@@ -211,7 +211,7 @@ export function WidgetBoard() {
       )}
 
       <div className="wb-stage" ref={stageRef}>
-        {estudio && <StudyBoard now={now} userName={w.userName} tagline={w.tagline} study={w.study} onChange={(p) => setWidget({ study: { ...w.study, ...p } })} />}
+        {estudio && <StudyBoard variant={w.layout as 'estudio' | 'completo' | 'anime'} now={now} userName={w.userName} tagline={w.tagline} study={w.study} onChange={(p) => setWidget({ study: { ...w.study, ...p } })} />}
         {!estudio && <section className="wb-board" ref={boardRef} style={{ width: `${w.boardW}%`, height: `${w.boardH}%` }}>
           <div className="wb-glass" />
 
@@ -368,10 +368,12 @@ function Editor({ w, set, onClose, onDisable }: { state: DockState; w: WidgetCon
               <div className="ed-chips">
                 <button className={w.layout === 'clasico' ? 'is-on' : ''} onClick={() => set({ layout: 'clasico' })}>Clásico</button>
                 <button className={w.layout === 'estudio' ? 'is-on' : ''} onClick={() => set({ layout: 'estudio' })}>Estudio</button>
+                <button className={w.layout === 'completo' ? 'is-on' : ''} onClick={() => set({ layout: 'completo' })}>Completo</button>
+                <button className={w.layout === 'anime' ? 'is-on' : ''} onClick={() => set({ layout: 'anime' })}>Anime</button>
               </div>
-              <small className="muted">Estudio: saludo, reloj, calendario, horario, clima, tareas, temporizador, plazos, notas, música y hábitos.</small>
+              <small className="muted">Estudio: saludo, reloj, calendario, horario, clima, tareas, temporizador, plazos, notas, música y hábitos. Completo: añade sistema, calculadora, cronómetro y reloj mundial. Anime: el panel de estudio con estética anime (neón, pétalos y colores vivos).</small>
             </Section>
-            {w.layout === 'estudio' && (
+            {w.layout !== 'clasico' && (
               <Section title="Panel de estudio">
                 <label className="ed-field"><span>Ciudad del clima</span><input className="wb-input" value={w.study.city} onChange={(e) => set({ study: { ...w.study, city: e.target.value } })} /></label>
                 <label className="ed-field"><span>Lista de música (sin reproducir nada)</span><input className="wb-input" value={w.study.playlist} onChange={(e) => set({ study: { ...w.study, playlist: e.target.value } })} /></label>
