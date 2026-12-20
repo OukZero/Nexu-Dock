@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import type { DockState, OpenWindowEntry, PinnedApp } from '../../../shared/types'
 import type { PanelId } from './Panels'
 import { AppIcon, IconBluetooth, IconChevronUp, IconGear, IconSearch, IconSpark, IconTaskbar, IconVolume, IconWifi, IconWidgets } from './Icons'
@@ -10,6 +10,8 @@ interface Props {
   onChanged: () => void
   /** Solo las apps ancladas (estilo escritorio: el resto vive en la columna lateral). */
   bare?: boolean
+  /** Ancho que necesita la barra para mostrar todo su contenido (modo de ancho automático). */
+  onFit?: (width: number) => void
 }
 
 const STATUS_BUTTONS: { id: PanelId; icon: ReactNode; label: string }[] = [
@@ -25,7 +27,9 @@ const STATUS_BUTTONS: { id: PanelId; icon: ReactNode; label: string }[] = [
 const IGNORED = new Set(['electron', 'nexu dock', 'nexu-dock', 'textinputhost', 'systemsettings', 'searchhost', 'startmenuexperiencehost', 'shellexperiencehost', 'lockapp'])
 const stem = (p: string): string => (p.split(/[\\/]/).pop() ?? '').replace(/\.[^.]+$/, '').toLowerCase()
 
-export function Dock({ state, activePanel, onPanel, onChanged, bare }: Props) {
+export function Dock({ state, activePanel, onPanel, onChanged, bare, onFit }: Props) {
+  const barRef = useRef<HTMLDivElement>(null)
+  const lastFit = useRef(0)
   const { settings, pinned } = state
   const itemRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
   const [now, setNow] = useState(() => new Date())
@@ -65,6 +69,18 @@ export function Dock({ state, activePanel, onPanel, onChanged, bare }: Props) {
     const t = setInterval(() => setNow(new Date()), 15_000)
     return () => clearInterval(t)
   }, [])
+
+  // Mide lo que ocupa el contenido (iconos + ventanas + botones) para que la barra se ajuste sola.
+  useLayoutEffect(() => {
+    const bar = barRef.current
+    const items = bar?.querySelector<HTMLElement>('.items')
+    if (!onFit || !bar || !items) return
+    const kids = Array.from(items.children) as HTMLElement[]
+    const gap = parseFloat(getComputedStyle(items).columnGap) || 0
+    const content = kids.reduce((n, k) => n + k.offsetWidth, 0) + gap * Math.max(0, kids.length - 1)
+    const w = Math.ceil(bar.offsetWidth - items.offsetWidth + content) + 2
+    if (Math.abs(w - lastFit.current) >= 2) { lastFit.current = w; onFit(w) }
+  })
 
   const time = useMemo(() => now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }), [now])
   const date = useMemo(() => now.toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: 'short' }), [now])
@@ -115,7 +131,7 @@ export function Dock({ state, activePanel, onPanel, onChanged, bare }: Props) {
   }
 
   return (
-    <div className="bar" onMouseMove={onMove} onMouseLeave={onLeave}>
+    <div className="bar" ref={barRef} onMouseMove={onMove} onMouseLeave={onLeave}>
       {!bare && <button
         className={`icon-btn ${activePanel === 'buscar' ? 'is-active' : ''}`}
         title="Buscar aplicaciones (Ctrl+Alt+Espacio)"

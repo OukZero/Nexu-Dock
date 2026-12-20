@@ -52,6 +52,7 @@ const dock = {
     return () => ipcRenderer.removeListener('chat:delta', h)
   },
   quit:(): Promise<boolean> => ipcRenderer.invoke('dock:quit'),
+  barFit: (width: number): void => ipcRenderer.send('dock:fit', width),
   updateState: (): Promise<UpdateState> => ipcRenderer.invoke('dock:update-state'),
   updateCheck: (): Promise<UpdateState> => ipcRenderer.invoke('dock:update-check'),
   updateDownload: (): Promise<void> => ipcRenderer.invoke('dock:update-download'),

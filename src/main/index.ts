@@ -28,6 +28,7 @@ let wwin: BrowserWindow | null = null
 let widgetEditing = false
 let bottomTimer: NodeJS.Timeout | null = null
 let panelOpen = false
+let fitWidth = 0 // ancho que necesita el contenido de la barra (lo mide la interfaz)
 let editing = false
 
 const HUB_C = 36               // centro del botón de la rueda respecto al borde de pantalla
@@ -98,7 +99,7 @@ function layoutFor(s: DockSettings, open: boolean, edit: boolean): Electron.Rect
   if (s.style === 'rueda') return wheelLayout(s)
   const wa = areaOf(s)
   const flush = s.style === 'barra'
-  const barW = flush ? wa.width : Math.min(wa.width, Math.max(BAR_WIDTH_MIN, s.barWidth || autoBarWidth(wa.width)))
+  const barW = flush ? wa.width : s.barWidth ? Math.min(wa.width, Math.max(BAR_WIDTH_MIN, s.barWidth)) : Math.min(wa.width, fitWidth || autoBarWidth(wa.width))
   const width = Math.min(wa.width, Math.max(barW, edit ? EDIT_WIDTH : open ? PANEL_WIDTH : 0))
   const height = Math.min(wa.height, barHeight(s) + HEADROOM + (edit ? EDIT_AREA : open ? PANEL_AREA : 0))
 
@@ -189,7 +190,12 @@ function syncSink(): void {
       const r = screen.screenToDipRect(null, { x: fg.rect.left, y: fg.rect.top, width: fg.rect.right - fg.rect.left, height: fg.rect.bottom - fg.rect.top })
       covered = r.x < bar.x + bar.width && r.x + r.width > bar.x && r.y < bar.y + bar.height && r.y + r.height > bar.y
     }
-    if (covered && !hover && !sunk) { sunk = true; win.setAlwaysOnTop(false); sendToBottom(win) }
+    if (covered && !hover && !sunk) {
+      sunk = true; win.setAlwaysOnTop(false); sendToBottom(win)
+      // El tablero de widgets va siempre por debajo de la barra: así nunca la tapa.
+      if (wwin && !widgetEditing) sendToBottom(wwin)
+    }
+    else if (!sunk && widgetEditing) win.moveTop()
     else if ((!covered || hover) && sunk) { sunk = false; bringToTop(win) }
   }, 350)
 }
@@ -549,6 +555,12 @@ function registerIpc(): void {
     }
   })
   ipcMain.handle('dock:quit', () => { app.quit(); return true })
+  ipcMain.on('dock:fit', (_e, w: number) => {
+    const n = Math.round(Number(w))
+    if (!Number.isFinite(n) || n < 120 || Math.abs(n - fitWidth) < 2) return
+    fitWidth = n
+    applyLayout()
+  })
   ipcMain.handle('dock:update-state', () => getUpdateState())
   ipcMain.handle('dock:update-check', () => checkForUpdate())
   ipcMain.handle('dock:update-download', () => downloadUpdate())
@@ -590,6 +602,13 @@ if (!gotLock) {
       if (win.isVisible()) { win.hide(); releaseAppBar() }
       else { win.show(); applyLayout(); win.webContents.send('dock:focus-search') }
     })
+
+    // Vigilante: si algo le quita a la barra su lugar encima (o la ventana pierde el estado «siempre visible»), se restaura.
+    setInterval(() => {
+      if (!win || win.isDestroyed() || !win.isVisible() || sunk) return
+      if (!win.isAlwaysOnTop()) bringToTop(win)
+      else if (widgetEditing) win.moveTop()
+    }, 1500)
 
     screen.on('display-metrics-changed', applyLayout)
     screen.on('display-added', applyLayout)
